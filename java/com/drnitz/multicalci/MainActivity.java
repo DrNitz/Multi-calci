@@ -1,4 +1,4 @@
-package com.buddyapps.multicalci;
+package com.drnitz.multicalci;
 
 import android.app.Activity;
 import android.content.ClipData;

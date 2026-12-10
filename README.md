@@ -31,7 +31,7 @@ This produces `build/app.apk`. The APK is signed with a debug key so it can be i
 ```
 AndroidManifest.xml
 app.properties
-java/com/buddyapps/multicalci/MainActivity.java   # all UI and logic
+java/com/drnitz/multicalci/MainActivity.java      # all UI and logic
 ```
 
 ## License
