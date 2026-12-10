@@ -844,7 +844,10 @@ public class MainActivity extends Activity {
     }
 
     private ArrayAdapter<String> adapter(String[] items) {
-        return new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, items) {
+        // Use a mutable ArrayList - the array-backed constructor creates a fixed-size
+        // list, which makes clear()/addAll() throw UnsupportedOperationException.
+        return new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item,
+                new ArrayList<String>(Arrays.asList(items))) {
             @Override public View getView(int pos, View cv, ViewGroup parent) {
                 View v = super.getView(pos, cv, parent);
                 if (v instanceof TextView) ((TextView) v).setTextColor(C_TEXT);
