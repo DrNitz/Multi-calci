@@ -46,7 +46,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveNavigationSuiteApi
+import androidx.compose.material3.adaptive.navigationsuite.ExperimentalMaterial3AdaptiveNavigationSuiteApi
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -529,9 +529,9 @@ private fun CalculatorScreen(history: HistoryStore, wide: Boolean) {
         BoxWithConstraints(Modifier.padding(padding).fillMaxSize().background(p.body)) {
             val rowCount = if (wide) 5 else if (expanded) 8 else 6
             val displayMin = 104.dp
-            val chrome = (rowCount + 1) * Gap + ControlHeight
+            val chrome = Gap.value * (rowCount + 1) + ControlHeight.value
             val rowHeight =
-                ((maxHeight - displayMin - chrome) / rowCount).coerceIn(44.dp, 80.dp)
+                (((maxHeight - displayMin).value - chrome) / rowCount).coerceIn(44f, 80f).dp
 
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 InstrumentScale {

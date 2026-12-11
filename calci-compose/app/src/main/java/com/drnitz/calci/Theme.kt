@@ -162,6 +162,6 @@ internal fun InstrumentScale(content: @Composable () -> Unit) {
 
 // One control shape: a pad on the body with a single outline. The outline is
 // the component boundary WCAG 1.4.11 asks for, not decoration.
-internal fun controlSurface(p: CalciPalette, radius: Dp): Modifier = Modifier
+internal fun Modifier.controlSurface(p: CalciPalette, radius: Dp): Modifier = this
     .background(p.control, RoundedCornerShape(radius))
     .border(Hairline, p.edge, RoundedCornerShape(radius))
