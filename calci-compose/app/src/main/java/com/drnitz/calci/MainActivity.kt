@@ -1,56 +1,54 @@
 package com.drnitz.calci
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
+import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
+import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
+import androidx.compose.material3.adaptive.navigationsuite.ExperimentalMaterial3AdaptiveNavigationSuiteApi
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -62,22 +60,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
@@ -89,17 +83,14 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import kotlinx.serialization.Serializable
-import kotlin.math.roundToInt
 
 // ---------------------------------------------------------------------------
 // Routes
 // ---------------------------------------------------------------------------
-@Serializable data object HomeNav : NavKey
+@Serializable data object ToolsNav : NavKey
 @Serializable data object CalcNav : NavKey
 @Serializable data object UnitsNav : NavKey
 @Serializable data object HistoryNav : NavKey
-@Serializable data object AccountNav : NavKey
-@Serializable data object SettingsNav : NavKey
 @Serializable data class ToolNav(val id: String) : NavKey
 
 class MainActivity : ComponentActivity() {
@@ -110,23 +101,67 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val NAccent = Color(0xFFFFC107)
-private val NBg = Color(0xFF000000)
-private val NPanel = Color(0xFF0B0B0B)
-private val NBtn = Color(0xFF0E0E0E)
-private val NBorder = Color(0xFF2C2C2C)
-private val NMuted = Color(0xFF9E9E9E)
+// ---------------------------------------------------------------------------
+// One neutral ramp and one accent.
+// ---------------------------------------------------------------------------
+private val Accent = Color(0xFFFFC107)
+private val Bg = Color(0xFF0B0B0B)
+private val Panel = Color(0xFF171717)
+private val Muted = Color(0xFF9E9E9E)
+private val TextColor = Color.White
+
+// Four sizes, regular and bold only.
+private val Display = TextStyle(
+    fontSize = 32.sp,
+    fontWeight = FontWeight.Bold,
+    fontFeatureSettings = "tnum"
+)
+private val Title = TextStyle(
+    fontSize = 20.sp,
+    fontWeight = FontWeight.Bold,
+    fontFeatureSettings = "tnum"
+)
+private val Body = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Normal)
+private val Label = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Normal)
+
+// Spacing scale: 4, 8, 12, 16, 24.
+private val Gap = 8.dp
+private val Gutter = 16.dp
+private val Block = 24.dp
+private val ControlRadius = 8.dp
+private val SurfaceRadius = 12.dp
 
 private val CalciColors = darkColorScheme(
-    primary = NAccent,
+    primary = Accent,
     onPrimary = Color.Black,
-    background = NBg,
-    onBackground = Color.White,
-    surface = NPanel,
-    onSurface = Color.White,
-    surfaceVariant = NBtn,
-    onSurfaceVariant = NMuted,
-    outline = NBorder
+    primaryContainer = Accent,
+    onPrimaryContainer = Color.Black,
+    secondary = Muted,
+    onSecondary = Color.Black,
+    secondaryContainer = Panel,
+    onSecondaryContainer = Accent,
+    tertiary = Muted,
+    onTertiary = Color.Black,
+    tertiaryContainer = Panel,
+    onTertiaryContainer = Accent,
+    background = Bg,
+    onBackground = TextColor,
+    surface = Panel,
+    onSurface = TextColor,
+    surfaceVariant = Panel,
+    onSurfaceVariant = Muted,
+    surfaceContainerLowest = Bg,
+    surfaceContainerLow = Bg,
+    surfaceContainer = Panel,
+    surfaceContainerHigh = Panel,
+    surfaceContainerHighest = Panel,
+    surfaceBright = Panel,
+    surfaceDim = Bg,
+    inverseSurface = TextColor,
+    inverseOnSurface = Bg,
+    outline = Muted,
+    outlineVariant = Panel,
+    scrim = Color.Black
 )
 
 @Composable
@@ -135,406 +170,181 @@ fun CalciTheme(content: @Composable () -> Unit) {
 }
 
 // ---------------------------------------------------------------------------
-// Tools catalog
+// Tools
 // ---------------------------------------------------------------------------
-private data class ToolItem(val id: String, val name: String, val category: String, val glyph: String)
+private data class Tool(val id: String, val name: String, val glyph: String)
 
-private val toolCatalog = listOf(
-    ToolItem("calculator", "Calculator", "Math", "∑"),
-    ToolItem("converter", "Unit converter", "Unit converters", "⇄"),
-    ToolItem("history", "History", "Math", "◷"),
-    ToolItem("percentage", "Percentage", "Algebra", "%"),
-    ToolItem("ratio", "Ratio", "Algebra", "∶"),
-    ToolItem("average", "Average", "Algebra", "∼"),
-    ToolItem("equations", "Equations", "Algebra", "x²"),
-    ToolItem("gcf", "GCF & LCM", "Algebra", "⊓"),
-    ToolItem("combinations", "Combinations", "Algebra", "⊕"),
-    ToolItem("prime", "Prime checker", "Algebra", "◇"),
-    ToolItem("generator", "Number generator", "Algebra", "⁸"),
-    ToolItem("proportion", "Proportion", "Algebra", "∷"),
-    ToolItem("shapes", "Shapes", "Geometry", "▣"),
-    ToolItem("bodies", "Bodies", "Geometry", "◭"),
-    ToolItem("acceleration", "Acceleration", "Unit converters", "↗"),
-    ToolItem("angle", "Angle", "Unit converters", "∠"),
-    ToolItem("area", "Area", "Unit converters", "▤"),
-    ToolItem("cooking", "Cooking", "Unit converters", "◔"),
-    ToolItem("length", "Length", "Unit converters", "↔"),
-    ToolItem("weight", "Weight", "Unit converters", "◉"),
-    ToolItem("volume", "Volume", "Unit converters", "◒"),
-    ToolItem("temperature", "Temperature", "Unit converters", "◍"),
-    ToolItem("speed", "Speed", "Unit converters", "➤")
+private val tools = listOf(
+    Tool("calculator", "Calculator", "∑"),
+    Tool("converter", "Unit converter", "⇄"),
+    Tool("history", "History", "◷"),
+    Tool("percentage", "Percentage", "%"),
+    Tool("ratio", "Ratio", "∶"),
+    Tool("average", "Average", "∼"),
+    Tool("prime", "Prime checker", "◇"),
+    Tool("generator", "Number generator", "⁸")
 )
 
-private val toolById = toolCatalog.associateBy { it.id }
-private val toolCategories = listOf("Algebra", "Geometry", "Unit converters")
-internal val defaultFavorites = listOf(
-    "calculator", "converter", "history", "percentage", "length",
-    "weight", "volume", "temperature", "speed"
-)
+private val toolById = tools.associateBy { it.id }
 
-private fun toolKey(id: String): NavKey = when (id) {
+private fun toolDestination(id: String): NavKey = when (id) {
     "calculator" -> CalcNav
     "converter" -> UnitsNav
     "history" -> HistoryNav
-    "account" -> AccountNav
     else -> ToolNav(id)
 }
 
 // ---------------------------------------------------------------------------
-// App shell: our own drawer + Navigation 3 back stack
+// App shell: adaptive navigation, list-detail scenes for the tools
 // ---------------------------------------------------------------------------
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3AdaptiveApi::class,
+    ExperimentalMaterial3AdaptiveNavigationSuiteApi::class
+)
 @Composable
 fun CalciApp() {
-    val backStack = rememberNavBackStack(HomeNav)
+    val backStack = rememberNavBackStack(ToolsNav)
     val context = LocalContext.current
     val history = remember(context) { HistoryStore(context) }
-    var email by remember { mutableStateOf(loadEmail(context)) }
-    var drawerOpen by remember { mutableStateOf(false) }
 
-    fun open(key: NavKey) {
-        backStack.add(key)
-        drawerOpen = false
+    // Panes sit flush: no spacer between the list and the detail.
+    val adaptiveInfo = currentWindowAdaptiveInfoV2()
+    val directive = remember(adaptiveInfo) {
+        calculatePaneScaffoldDirective(adaptiveInfo).copy(horizontalPartitionSpacerSize = 0.dp)
     }
+    val listDetail = rememberListDetailSceneStrategy<NavKey>(directive = directive)
 
-    Box(Modifier.fillMaxSize().background(NBg)) {
+    // Below the medium width class the detail replaces the list, so it keeps a back arrow.
+    val sideBySide = LocalConfiguration.current.screenWidthDp >= 600
+
+    NavigationSuiteScaffold(
+        navigationSuiteItems = {
+            fun navItem(label: String, glyph: String, key: NavKey) {
+                item(
+                    icon = { Text(glyph, style = Title, textAlign = TextAlign.Center) },
+                    label = { Text(label, style = Label) },
+                    selected = backStack.lastOrNull() == key,
+                    onClick = {
+                        if (backStack.lastOrNull() != key) {
+                            if (backStack.size > 1) backStack[backStack.lastIndex] = key
+                            else backStack.add(key)
+                        }
+                    }
+                )
+            }
+            navItem("Tools", "≡", ToolsNav)
+            navItem("Calculator", "∑", CalcNav)
+            navItem("Units", "⇄", UnitsNav)
+            navItem("History", "◷", HistoryNav)
+        }
+    ) {
         NavDisplay(
             backStack = backStack,
             onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+            sceneStrategies = listOf(listDetail),
             entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator()),
             entryProvider = entryProvider {
-                entry<HomeNav> {
-                    HomeScreen(
-                        email = email,
-                        onOpen = { open(it) },
-                        onMenu = { drawerOpen = true },
-                        onAccount = { open(AccountNav) }
+                entry<ToolsNav>(
+                    metadata = ListDetailSceneStrategy.listPane(
+                        detailPlaceholder = { EmptyPane() }
                     )
-                }
-                entry<CalcNav> {
-                    CalculatorScreen(history, onMenu = { drawerOpen = true })
-                }
-                entry<UnitsNav> {
-                    ConverterScreen(onMenu = { drawerOpen = true })
-                }
-                entry<HistoryNav> {
-                    HistoryScreen(history, onMenu = { drawerOpen = true })
-                }
-                entry<AccountNav> {
-                    AccountScreen(
-                        email = email,
-                        onBack = { backStack.removeLastOrNull() },
-                        onSignIn = { value ->
-                            email = value
-                            saveEmail(context, value)
-                        },
-                        onSignOut = {
-                            email = null
-                            saveEmail(context, null)
-                        }
-                    )
-                }
-                entry<SettingsNav> {
-                    SettingsScreen(onBack = { backStack.removeLastOrNull() }, onAccount = { open(AccountNav) })
-                }
-                entry<ToolNav> { key ->
-                    SimpleToolScreen(id = key.id, onBack = { backStack.removeLastOrNull() })
-                }
-            }
-        )
-
-        if (drawerOpen) {
-            Box(Modifier.fillMaxSize()) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.7f))
-                        .clickable { drawerOpen = false }
-                )
-                DrawerPanel(
-                    email = email,
-                    onOpen = { open(it) },
-                    onClose = { drawerOpen = false }
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun DrawerPanel(email: String?, onOpen: (NavKey) -> Unit, onClose: () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxHeight()
-            .width(280.dp)
-            .background(NPanel)
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.AccountCircle, null, tint = NAccent)
-            Spacer(Modifier.width(12.dp))
-            Text(email ?: "Sign in", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.height(24.dp))
-        toolCategories.forEach { category ->
-            Text(category, color = NMuted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp))
-            toolCatalog.filter { it.category == category }.forEach { tool ->
-                Text(
-                    tool.name,
-                    color = Color.White,
-                    fontSize = 14.sp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpen(toolKey(tool.id)) }
-                        .padding(vertical = 10.dp)
-                )
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        Text(
-            "Settings",
-            color = Color.White,
-            fontSize = 14.sp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onOpen(SettingsNav) }
-                .padding(vertical = 10.dp)
-        )
-        Text("Close", color = NMuted, fontSize = 12.sp, modifier = Modifier.clickable(onClick = onClose))
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Home: account header, search, draggable favorites, categorized tools
-// ---------------------------------------------------------------------------
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun HomeScreen(
-    email: String?,
-    onOpen: (NavKey) -> Unit,
-    onMenu: () -> Unit,
-    onAccount: () -> Unit
-) {
-    val context = LocalContext.current
-    var query by rememberSaveable { mutableStateOf("") }
-    var favoritesRaw by rememberSaveable { mutableStateOf(loadFavorites(context)) }
-    val favorites = favoritesRaw.split(",").filter { it.isNotBlank() }
-
-    fun updateFavorites(list: List<String>) {
-        favoritesRaw = list.joinToString(",")
-        saveFavorites(context, favoritesRaw)
-    }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Multi-Calci") },
-                navigationIcon = { IconButton(onMenu) { Icon(Icons.Default.Menu, "Menu") } },
-                actions = {
-                    IconButton(onClick = onAccount) { Icon(Icons.Default.AccountCircle, "Account") }
-                }
-            )
-        }
-    ) { padding ->
-        LazyColumn(
-            Modifier.padding(padding).fillMaxSize().background(NBg),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            item {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = onAccount)
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        Modifier.size(56.dp).border(1.dp, NBorder, RoundedCornerShape(12.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.AccountCircle, null, tint = Color.White)
-                    }
-                    Spacer(Modifier.width(16.dp))
-                    Column {
-                        Text("Account", color = NMuted, fontSize = 12.sp)
-                        Text(email ?: "Sign in", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    }
+                    ToolsScreen(onOpen = { backStack.add(toolDestination(it)) })
+                }
+                entry<CalcNav>(metadata = ListDetailSceneStrategy.detailPane()) {
+                    CalculatorScreen(history)
+                }
+                entry<UnitsNav>(metadata = ListDetailSceneStrategy.detailPane()) {
+                    ConverterScreen()
+                }
+                entry<HistoryNav>(metadata = ListDetailSceneStrategy.detailPane()) {
+                    HistoryScreen(history)
+                }
+                entry<ToolNav>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+                    ToolScreen(
+                        id = key.id,
+                        showBack = !sideBySide,
+                        onBack = { backStack.removeLastOrNull() }
+                    )
                 }
             }
-            item {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text("Search") },
-                    leadingIcon = { Icon(Icons.Default.Search, null, tint = NMuted) },
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    singleLine = true
-                )
-            }
-            item {
-                FavoritesCard(
-                    favorites = favorites,
-                    onReorder = { updateFavorites(it) },
-                    onOpen = onOpen
-                )
-            }
-            val filtered = toolCatalog.filter {
-                it.name.contains(query, true) || it.category.contains(query, true)
-            }
-            toolCategories.forEach { category ->
-                val items = filtered.filter { it.category == category }
-                if (items.isNotEmpty()) {
-                    item { Text(category, color = NMuted, fontSize = 14.sp, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp)) }
-                    items(items) { tool -> ToolRow(tool, onOpen) }
-                }
-            }
-        }
+        )
     }
 }
 
 @Composable
-private fun ToolRow(tool: ToolItem, onOpen: (NavKey) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable { onOpen(toolKey(tool.id)) }
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        ToolIcon(tool, 48.dp)
-        Spacer(Modifier.width(16.dp))
-        Column {
-            Text(tool.name, color = Color.White, fontSize = 16.sp)
-            Text(tool.category, color = NMuted, fontSize = 12.sp)
-        }
+private fun EmptyPane() {
+    Box(Modifier.fillMaxSize().padding(Block), contentAlignment = Alignment.Center) {
+        Text("Pick a tool from the list", style = Body, color = Muted)
     }
 }
 
 @Composable
-private fun ToolIcon(tool: ToolItem, size: androidx.compose.ui.unit.Dp) {
-    Box(
-        Modifier
-            .size(size)
-            .border(1.dp, NBorder, RoundedCornerShape(10.dp))
-            .background(NBtn),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(tool.glyph, color = NAccent, fontSize = (size.value / 2.4).sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
-private fun FavoritesCard(
-    favorites: List<String>,
-    onReorder: (List<String>) -> Unit,
-    onOpen: (NavKey) -> Unit
-) {
-    var gridWidth by remember { mutableIntStateOf(0) }
-    val cellHeight = with(LocalDensity.current) { 96.dp.toPx() }
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .border(1.dp, NBorder, RoundedCornerShape(16.dp))
-            .padding(16.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Star, null, tint = NMuted)
-            Spacer(Modifier.width(12.dp))
-            Text("Favorites", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.height(16.dp))
-        Column(Modifier.fillMaxWidth().onSizeChanged { gridWidth = it.width }) {
-            favorites.chunked(3).forEachIndexed { rowIndex, row ->
-                Row(Modifier.fillMaxWidth()) {
-                    row.forEachIndexed { colIndex, id ->
-                        RowScopeFavoriteCell(
-                            index = rowIndex * 3 + colIndex,
-                            id = id,
-                            favorites = favorites,
-                            cellWidth = if (gridWidth > 0) gridWidth / 3f else 0f,
-                            cellHeight = cellHeight,
-                            onReorder = onReorder,
-                            onOpen = onOpen
-                        )
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        Text("Drag to reorder", color = NMuted, fontSize = 12.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-    }
-}
-
-@Composable
-private fun RowScope.RowScopeFavoriteCell(
-    index: Int,
-    id: String,
-    favorites: List<String>,
-    cellWidth: Float,
-    cellHeight: Float,
-    onReorder: (List<String>) -> Unit,
-    onOpen: (NavKey) -> Unit
-) {
-    val tool = toolById[id] ?: return
-    var offset by remember { mutableStateOf(Offset.Zero) }
-    var dragging by remember { mutableStateOf(false) }
-    Column(
-        Modifier
-            .weight(1f)
-            .graphicsLayer {
-                translationX = offset.x
-                translationY = offset.y
-            }
-            .alpha(if (dragging) 0.8f else 1f)
-            .pointerInput(index) {
-                detectDragGestures(
-                    onDragStart = { dragging = true },
-                    onDrag = { change, amount ->
-                        offset += amount
-                        change.consume()
-                    },
-                    onDragEnd = {
-                        if (cellWidth > 0f && favorites.isNotEmpty()) {
-                            val colDelta = (offset.x / cellWidth).roundToInt().coerceIn(-2, 2)
-                            val rowDelta = (offset.y / cellHeight).roundToInt().coerceIn(-2, 2)
-                            val target = (index + rowDelta * 3 + colDelta).coerceIn(0, favorites.lastIndex)
-                            if (target != index) {
-                                val updated = favorites.toMutableList()
-                                val held = updated[index]
-                                updated[index] = updated[target]
-                                updated[target] = held
-                                onReorder(updated)
-                            }
-                        }
-                        offset = Offset.Zero
-                        dragging = false
-                    },
-                    onDragCancel = {
-                        offset = Offset.Zero
-                        dragging = false
-                    }
-                )
-            }
-            .clickable { onOpen(toolKey(tool.id)) }
-            .padding(vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        ToolIcon(tool, 48.dp)
-        Spacer(Modifier.height(8.dp))
-        Text(tool.name, color = Color.White, fontSize = 14.sp, maxLines = 1)
-        Text(tool.category, color = NMuted, fontSize = 11.sp, maxLines = 1)
+private fun ScreenTitle(title: String, onBack: (() -> Unit)? = null) {
+    if (onBack == null) Text(title, style = Title)
+    else Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onBack) { Icon(Icons.Default.ArrowBack, "Back", tint = TextColor) }
+        Text(title, style = Title)
     }
 }
 
 // ---------------------------------------------------------------------------
-// Calculator with oval keypad
+// Tools: search field over an adaptive tile grid
 // ---------------------------------------------------------------------------
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CalculatorScreen(history: HistoryStore, onMenu: () -> Unit) {
+private fun ToolsScreen(onOpen: (String) -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val shown = tools.filter { it.name.contains(query, true) }
+
+    Scaffold(topBar = { TopAppBar(title = { ScreenTitle("Multi-Calci") }) }) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize().background(Bg)) {
+            Field(
+                value = query,
+                onValueChange = { query = it },
+                hint = "Search tools",
+                numeric = false,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = Gap)
+            )
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(160.dp),
+                contentPadding = PaddingValues(Gutter),
+                horizontalArrangement = Arrangement.spacedBy(Gap),
+                verticalArrangement = Arrangement.spacedBy(Gap),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                gridItems(shown, key = { it.id }) { tool ->
+                    ToolTile(tool, onClick = { onOpen(tool.id) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolTile(tool: Tool, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .height(104.dp)
+            .background(Panel, RoundedCornerShape(SurfaceRadius))
+            .clickable(onClick = onClick)
+            .padding(Gutter),
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(tool.glyph, style = Title, color = Accent)
+        Spacer(Modifier.height(Gap))
+        Text(tool.name, style = Body, color = TextColor, maxLines = 2)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Calculator
+// ---------------------------------------------------------------------------
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CalculatorScreen(history: HistoryStore) {
     var expression by rememberSaveable { mutableStateOf("") }
     var preview by rememberSaveable { mutableStateOf("0") }
     var degrees by rememberSaveable { mutableStateOf(true) }
@@ -545,7 +355,7 @@ private fun CalculatorScreen(history: HistoryStore, onMenu: () -> Unit) {
 
     fun refresh() {
         if (expression.isBlank()) preview = "0"
-        else preview = try { ExpressionParser(expression, degrees).parse().fmt() } catch (_: Exception) { "—" }
+        else preview = try { ExpressionParser(expression, degrees).parse().fmt() } catch (_: Exception) { "" }
     }
 
     fun evaluate() {
@@ -566,7 +376,6 @@ private fun CalculatorScreen(history: HistoryStore, onMenu: () -> Unit) {
         if (token == "C") { expression = ""; preview = "0"; return }
         if (token == "⌫") expression = expression.dropLast(1)
         else expression += when (token) {
-            "±" -> "−"
             "x²" -> "^2"
             "xʸ" -> "^"
             "√" -> "√("
@@ -581,21 +390,25 @@ private fun CalculatorScreen(history: HistoryStore, onMenu: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Calculator") },
-                navigationIcon = { IconButton(onMenu) { Icon(Icons.Default.Menu, "Menu") } },
+                title = { ScreenTitle("Calculator") },
                 actions = {
-                    IconButton(onClick = { context.copyText(preview) }) { Icon(Icons.Default.DateRange, "Copy result") }
-                    IconButton(onClick = {}) { Icon(Icons.Default.MoreVert, "More") }
+                    TextButton(
+                        onClick = { context.copyText(preview) },
+                        enabled = preview.isNotBlank() && preview != "Error"
+                    ) { Text("Copy", style = Body, color = Accent) }
+                    TextButton(onClick = { degrees = !degrees }) {
+                        Text(if (degrees) "DEG" else "RAD", style = Body, color = Accent)
+                    }
                 }
             )
         }
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().background(NBg)) {
+        Column(Modifier.padding(padding).fillMaxSize().background(Bg)) {
             Column(
                 Modifier
-                    .weight(1f)
+                    .weight(1.2f)
                     .fillMaxWidth()
-                    .padding(16.dp)
+                    .padding(Gutter)
                     .onPreviewKeyEvent { event ->
                         if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                         val key = when (event.key) {
@@ -615,97 +428,83 @@ private fun CalculatorScreen(history: HistoryStore, onMenu: () -> Unit) {
                 verticalArrangement = Arrangement.Bottom,
                 horizontalAlignment = Alignment.End
             ) {
-                Text(expression, color = NMuted, fontSize = 16.sp)
-                Spacer(Modifier.height(8.dp))
-                Text(preview, color = Color.White, fontSize = 48.sp, fontWeight = FontWeight.Bold)
+                Text(expression, style = Body, color = Muted, maxLines = 1)
+                Spacer(Modifier.height(Gap))
+                Text(preview, style = Display, color = TextColor, maxLines = 1)
             }
 
-            Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
-                val sciRows = listOf(
-                    listOf("sin", "cos", "tan", "log"),
+            Column(Modifier.weight(3.5f).fillMaxWidth().padding(horizontal = Gap, vertical = Gap)) {
+                val sciRow = listOf("sin", "cos", "tan", "log")
+                val sciExtra = listOf(
                     listOf("ln", "e", "π", "xʸ"),
-                    listOf("√", "(", ")", "n!")
+                    listOf("√", "x²", "n!", "1/x")
                 )
-                if (expanded) {
-                    sciRows.forEach { row ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            row.forEach { label ->
-                                OvalKey(label, Modifier.weight(1f)) { press(label) }
-                            }
-                            OvalKey(if (expanded) "▴" else "▾", Modifier.weight(1f)) { expanded = !expanded }
-                        }
-                        Spacer(Modifier.height(8.dp))
-                    }
-                } else {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("sin", "cos", "tan", "log").forEach { label ->
-                            OvalKey(label, Modifier.weight(1f)) { press(label) }
-                        }
-                        OvalKey("▴", Modifier.weight(1f)) { expanded = true }
-                    }
-                    Spacer(Modifier.height(8.dp))
+
+                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(Gap)) {
+                    sciRow.forEach { label -> CalcKey(label, Modifier.weight(1f)) { press(label) } }
+                    CalcKey(if (expanded) "▴" else "▾", Modifier.weight(1f)) { expanded = !expanded }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(Gap))
+                if (expanded) {
+                    sciExtra.forEach { row ->
+                        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(Gap)) {
+                            row.forEach { label -> CalcKey(label, Modifier.weight(1f)) { press(label) } }
+                        }
+                        Spacer(Modifier.height(Gap))
+                    }
+                }
 
                 val rows = listOf(
-                    listOf("AC", "()", "%", "÷"),
-                    listOf("7", "8", "9", "×"),
-                    listOf("4", "5", "6", "−"),
-                    listOf("1", "2", "3", "+"),
-                    listOf("0", ".", "⌫", "=")
+                    listOf("AC", "%", "(", ")"),
+                    listOf("7", "8", "9", "÷"),
+                    listOf("4", "5", "6", "×"),
+                    listOf("1", "2", "3", "−"),
+                    listOf("0", ".", "⌫", "+")
                 )
                 rows.forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(Gap)) {
                         row.forEach { label ->
-                            when (label) {
-                                "AC" -> OvalKey("AC", Modifier.weight(1f)) { press("C") }
-                                "()" -> OvalKey("()", Modifier.weight(1f)) { press("(") }
-                                "=" -> WhiteKey("=", Modifier.weight(1f)) { evaluate() }
-                                else -> OvalKey(label, Modifier.weight(1f)) {
-                                    if (label == "1/x") press("1/x") else press(label)
-                                }
-                            }
+                            if (label == "AC") CalcKey(label, Modifier.weight(1f)) { press("C") }
+                            else CalcKey(label, Modifier.weight(1f)) { press(label) }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(Gap))
                 }
+                CalcKey("=", Modifier.fillMaxWidth().weight(1f), accent = true) { evaluate() }
             }
         }
     }
 }
 
 @Composable
-private fun OvalKey(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    OutlinedButton(
-        onClick = onClick,
-        modifier = modifier.height(60.dp),
-        shape = RoundedCornerShape(50),
-        border = BorderStroke(1.dp, NBorder),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = NBtn, contentColor = Color.White)
-    ) { Text(label, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
-}
-
-@Composable
-private fun WhiteKey(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        modifier = modifier.height(60.dp),
-        shape = RoundedCornerShape(50),
-        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF5F5F5), contentColor = Color.Black)
-    ) { Text(label, fontSize = 22.sp, fontWeight = FontWeight.Bold) }
+private fun CalcKey(
+    label: String,
+    modifier: Modifier = Modifier,
+    accent: Boolean = false,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier
+            .fillMaxHeight()
+            .background(if (accent) Accent else Panel, RoundedCornerShape(ControlRadius))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, style = Title, color = if (accent) Color.Black else TextColor, maxLines = 1)
+    }
 }
 
 private fun Context.copyText(text: String) {
-    val manager = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-    manager.setPrimaryClip(android.content.ClipData.newPlainText("Multi-Calci", text))
+    val manager = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    manager.setPrimaryClip(ClipData.newPlainText("Multi-Calci", text))
 }
 
 // ---------------------------------------------------------------------------
-// Converter, history, account, settings and simple tools
+// Unit converter
 // ---------------------------------------------------------------------------
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ConverterScreen(onMenu: () -> Unit) {
+private fun ConverterScreen() {
     var categoryIndex by rememberSaveable { mutableIntStateOf(0) }
     var valueText by rememberSaveable { mutableStateOf("1") }
     var fromIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -713,243 +512,210 @@ private fun ConverterScreen(onMenu: () -> Unit) {
     val category = categories[categoryIndex]
     val result = remember(valueText, categoryIndex, fromIndex, toIndex) {
         val value = valueText.toDoubleOrNull()
-        if (value == null) "Invalid input"
+        if (value == null) "Enter a number"
         else try {
             category.units[toIndex].fromBase(category.units[fromIndex].toBase(value)).fmt()
-        } catch (_: Exception) { "Undefined" }
+        } catch (_: Exception) { "Error" }
     }
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Unit converter") },
-                navigationIcon = { IconButton(onMenu) { Icon(Icons.Default.Menu, "Menu") } }
-            )
-        }
-    ) { padding ->
+
+    Scaffold(topBar = { TopAppBar(title = { ScreenTitle("Unit converter") }) }) { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().background(NBg).verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally
+            Modifier
+                .padding(padding)
+                .fillMaxSize()
+                .background(Bg)
+                .verticalScroll(rememberScrollState())
+                .padding(Gutter)
         ) {
-            Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Picker("Category", category.name, categories.map { it.name }) { idx ->
-                    categoryIndex = idx; fromIndex = 0
-                    toIndex = 1.coerceAtMost(categories[idx].units.lastIndex)
-                }
-                Spacer(Modifier.height(16.dp))
-                OutlinedTextField(
-                    value = valueText,
-                    onValueChange = { valueText = it },
-                    label = { Text("From value") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(12.dp))
-                Picker("From", category.units[fromIndex].label, category.units.map { it.label }) { fromIndex = it }
-                Spacer(Modifier.height(12.dp))
-                OutlinedButton(onClick = { val f = fromIndex; fromIndex = toIndex; toIndex = f }, modifier = Modifier.fillMaxWidth()) {
-                    Text("⇅  Swap", color = NAccent)
-                }
-                Spacer(Modifier.height(16.dp))
-                Text(result, color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.End)
-                Spacer(Modifier.height(12.dp))
-                Picker("To", category.units[toIndex].label, category.units.map { it.label }) { toIndex = it }
+            Picker("Category", category.name, categories.map { it.name }) { index ->
+                categoryIndex = index
+                fromIndex = 0
+                toIndex = 1.coerceAtMost(categories[index].units.lastIndex)
             }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun Picker(label: String, selected: String, options: List<String>, onSelect: (Int) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-            Text("$label: $selected", modifier = Modifier.weight(1f), textAlign = TextAlign.Start)
-        }
-        androidx.compose.material3.DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            options.forEachIndexed { index, option ->
-                androidx.compose.material3.DropdownMenuItem(text = { Text(option) }, onClick = {
-                    onSelect(index); expanded = false
-                })
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun HistoryScreen(history: HistoryStore, onMenu: () -> Unit) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("History") },
-                navigationIcon = { IconButton(onMenu) { Icon(Icons.Default.Menu, "Menu") } },
-                actions = { TextButton(onClick = { history.clear() }) { Text("Clear", color = NAccent) } }
+            Spacer(Modifier.height(Block))
+            Field(
+                value = valueText,
+                onValueChange = { valueText = it },
+                hint = "Value",
+                modifier = Modifier.fillMaxWidth()
             )
-        }
-    ) { padding ->
-        LazyColumn(Modifier.padding(padding).fillMaxSize().background(NBg)) {
-            items(history.items) { line ->
-                Text(
-                    line,
-                    color = Color.White,
-                    fontSize = 15.sp,
-                    modifier = Modifier.fillMaxWidth().padding(16.dp, 10.dp)
-                )
-            }
+            Spacer(Modifier.height(Gap))
+            Picker("From", category.units[fromIndex].label, category.units.map { it.label }) { fromIndex = it }
+            Spacer(Modifier.height(Gap))
+            TextButton(
+                onClick = { val held = fromIndex; fromIndex = toIndex; toIndex = held },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Swap units", style = Body, color = Accent) }
+            Spacer(Modifier.height(Gap))
+            Text(
+                result,
+                style = Display,
+                color = TextColor,
+                maxLines = 1,
+                textAlign = TextAlign.End,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(Gap))
+            Picker("To", category.units[toIndex].label, category.units.map { it.label }) { toIndex = it }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AccountScreen(
-    email: String?,
-    onBack: () -> Unit,
-    onSignIn: (String) -> Unit,
-    onSignOut: () -> Unit
+private fun Picker(
+    label: String,
+    selected: String,
+    options: List<String>,
+    onSelect: (Int) -> Unit
 ) {
-    var input by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf("") }
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Account") },
-                navigationIcon = { IconButton(onBack) { Icon(Icons.Default.ArrowBack, "Back") } }
-            )
-        }
-    ) { padding ->
-        Column(
-            Modifier.padding(padding).fillMaxSize().background(NBg).padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .background(Panel, RoundedCornerShape(ControlRadius))
+                .clickable { expanded = true }
+                .padding(horizontal = Gutter),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Default.AccountCircle, null, tint = NAccent, modifier = Modifier.size(64.dp))
-            Spacer(Modifier.height(24.dp))
-            if (email == null) {
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = { input = it; error = "" },
-                    label = { Text("Email") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+            Text(
+                "$label: $selected",
+                style = Body,
+                color = TextColor,
+                maxLines = 1,
+                modifier = Modifier.weight(1f)
+            )
+            Text("▾", style = Body, color = Muted)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEachIndexed { index, option ->
+                DropdownMenuItem(
+                    text = { Text(option, style = Body) },
+                    onClick = { onSelect(index); expanded = false }
                 )
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text("Password") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (error.isNotBlank()) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(error, color = Color(0xFFFF6B6B), fontSize = 13.sp)
-                }
-                Spacer(Modifier.height(24.dp))
-                Button(onClick = {
-                    if (!input.contains("@")) error = "Enter a valid email"
-                    else { password = ""; onSignIn(input.trim()) }
-                }, modifier = Modifier.fillMaxWidth()) { Text("Sign in") }
-            } else {
-                Text(email, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(24.dp))
-                OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
             }
-            Spacer(Modifier.height(24.dp))
-            Text("Account is stored on this device only.", color = NMuted, fontSize = 12.sp, textAlign = TextAlign.Center)
         }
     }
 }
 
+// ---------------------------------------------------------------------------
+// History
+// ---------------------------------------------------------------------------
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsScreen(onBack: () -> Unit, onAccount: () -> Unit) {
+private fun HistoryScreen(history: HistoryStore) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Settings") },
-                navigationIcon = { IconButton(onBack) { Icon(Icons.Default.ArrowBack, "Back") } }
+                title = { ScreenTitle("History") },
+                actions = {
+                    if (history.items.isNotEmpty()) {
+                        TextButton(onClick = { history.clear() }) {
+                            Text("Clear", style = Body, color = Accent)
+                        }
+                    }
+                }
             )
         }
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().background(NBg)) {
-            Row(
-                Modifier.fillMaxWidth().clickable(onClick = onAccount).padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Default.AccountCircle, null, tint = NAccent)
-                Spacer(Modifier.width(16.dp))
-                Text("Account", color = Color.White, fontSize = 16.sp)
+        if (history.items.isEmpty()) {
+            Box(Modifier.padding(padding).fillMaxSize().background(Bg), contentAlignment = Alignment.Center) {
+                Text("No calculations yet", style = Body, color = Muted)
             }
-            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Settings, null, tint = NAccent)
-                Spacer(Modifier.width(16.dp))
-                Column {
-                    Text("Ads", color = Color.White, fontSize = 16.sp)
-                    Text("Off", color = NMuted, fontSize = 12.sp)
+        } else {
+            LazyColumn(Modifier.padding(padding).fillMaxSize().background(Bg)) {
+                items(history.items) { line ->
+                    Text(
+                        line,
+                        style = Body,
+                        color = TextColor,
+                        modifier = Modifier.fillMaxWidth().padding(Gutter, 12.dp)
+                    )
                 }
             }
         }
     }
 }
 
+// ---------------------------------------------------------------------------
+// Small tools: percentage, ratio, average, prime checker, number generator
+// ---------------------------------------------------------------------------
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SimpleToolScreen(id: String, onBack: () -> Unit) {
-    val tool = toolById[id]
-    var first by rememberSaveable { mutableStateOf("") }
-    var second by rememberSaveable { mutableStateOf("") }
+private fun ToolScreen(id: String, showBack: Boolean, onBack: () -> Unit) {
+    val tool = toolById[id] ?: return
+    var first by rememberSaveable(id) { mutableStateOf("") }
+    var second by rememberSaveable(id) { mutableStateOf("") }
+    val twoFields = id in setOf("percentage", "ratio", "generator")
+    val firstLabel = when (id) {
+        "percentage" -> "Number"
+        "ratio" -> "First value"
+        "average" -> "Numbers, comma separated"
+        "generator" -> "From"
+        else -> "Number"
+    }
+    val secondLabel = if (id == "percentage") "Percent" else "Second value"
+
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(tool?.name ?: "Tool") },
-                navigationIcon = { IconButton(onBack) { Icon(Icons.Default.ArrowBack, "Back") } }
-            )
+            TopAppBar(title = { ScreenTitle(tool.name, if (showBack) onBack else null) })
         }
     ) { padding ->
-        Column(
-            Modifier.padding(padding).fillMaxSize().background(NBg).padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Spacer(Modifier.height(32.dp))
-            ToolIcon(tool ?: toolCatalog[0], 72.dp)
-            Spacer(Modifier.height(24.dp))
-            if (id in setOf("percentage", "ratio", "average", "prime", "generator")) {
-                OutlinedTextField(value = first, onValueChange = { first = it }, label = { Text("First value") }, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(value = second, onValueChange = { second = it }, label = { Text("Second value") }, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(20.dp))
-                val out = simpleToolResult(id, first, second)
-                Text(out, color = NAccent, fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            } else {
-                Text("This tool is coming soon.", color = NMuted, fontSize = 16.sp, textAlign = TextAlign.Center)
+        Column(Modifier.padding(padding).fillMaxSize().background(Bg).padding(Gutter)) {
+            Field(
+                value = first,
+                onValueChange = { first = it },
+                hint = firstLabel,
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (twoFields) {
+                Spacer(Modifier.height(Gap))
+                Field(
+                    value = second,
+                    onValueChange = { second = it },
+                    hint = secondLabel,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
+            Spacer(Modifier.height(Block))
+            Text(
+                toolResult(id, first, second),
+                style = Display,
+                color = Accent,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
 
-private fun simpleToolResult(id: String, first: String, second: String): String {
+private fun toolResult(id: String, first: String, second: String): String {
+    if (id == "average") {
+        val values = first.split(",").mapNotNull { it.trim().toDoubleOrNull() }
+        return if (values.isEmpty()) "Enter numbers" else (values.sum() / values.size).fmt()
+    }
     val a = first.toDoubleOrNull() ?: return "Enter numbers"
     return when (id) {
         "percentage" -> {
             val b = second.toDoubleOrNull() ?: return "Enter numbers"
-            "${(a / 100 * b).fmt()}"
+            (a / 100 * b).fmt()
         }
         "ratio" -> {
             val b = second.toDoubleOrNull() ?: return "Enter numbers"
-            val g = gcd(a.toLong(), b.toLong())
-            "${a.toLong() / g} : ${b.toLong() / g}"
-        }
-        "average" -> {
-            val values = first.split(",").mapNotNull { it.trim().toDoubleOrNull() }
-            if (values.isEmpty()) "Enter numbers" else (values.sum() / values.size).fmt()
+            val whole = b.toLong()
+            if (whole == 0L) "Cannot be zero"
+            else {
+                val divisor = gcd(a.toLong(), whole)
+                "${a.toLong() / divisor} : ${whole / divisor}"
+            }
         }
         "prime" -> if (isPrime(a.toLong())) "Prime" else "Not prime"
-        "generator" -> (a.toLong()..(second.toLongOrNull() ?: a.toLong() + 100)).random().toString()
-        else -> "Coming soon"
+        "generator" -> {
+            val from = a.toLong()
+            val to = second.toLongOrNull() ?: return "Enter numbers"
+            if (to < from) "To is below From" else (from..to).random().toString()
+        }
+        else -> "Enter numbers"
     }
 }
 
@@ -965,8 +731,55 @@ private fun isPrime(n: Long): Boolean {
     return true
 }
 
-@Preview(name = "Phone", device = Devices.PHONE, showBackground = true)
+// ---------------------------------------------------------------------------
+// One text field style for the whole app: a filled surface, no outline.
+// ---------------------------------------------------------------------------
 @Composable
-private fun CalculatorPreview() {
-    CalciTheme { OvalKey("7") {} }
+private fun Field(
+    value: String,
+    onValueChange: (String) -> Unit,
+    hint: String,
+    modifier: Modifier = Modifier,
+    numeric: Boolean = true
+) {
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = true,
+        textStyle = Body.copy(color = TextColor),
+        cursorBrush = SolidColor(Accent),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text
+        ),
+        modifier = modifier
+            .background(Panel, RoundedCornerShape(ControlRadius))
+            .padding(horizontal = Gutter, vertical = 16.dp),
+        decorationBox = { inner ->
+            Box(contentAlignment = Alignment.CenterStart) {
+                if (value.isEmpty()) Text(hint, style = Body, color = Muted, maxLines = 1)
+                inner()
+            }
+        }
+    )
+}
+
+// ---------------------------------------------------------------------------
+// Form-factor previews
+// ---------------------------------------------------------------------------
+@Preview(name = "Phone", device = Devices.PHONE, showBackground = true)
+@Preview(name = "Foldable", device = Devices.FOLDABLE, showBackground = true)
+@Preview(name = "Tablet", device = Devices.TABLET, showBackground = true)
+@Preview(name = "Desktop", device = Devices.DESKTOP, showBackground = true)
+annotation class FormFactorPreviews
+
+@FormFactorPreviews
+@Composable
+private fun ToolsPreview() {
+    CalciTheme { ToolsScreen(onOpen = {}) }
+}
+
+@FormFactorPreviews
+@Composable
+private fun ToolPreview() {
+    CalciTheme { ToolScreen(id = "percentage", showBack = true, onBack = {}) }
 }
