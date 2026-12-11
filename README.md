@@ -4,31 +4,40 @@ A scientific calculator and unit converter for Android.
 
 ## Modules
 
-- `calci-compose/`: **the app (Kotlin + Jetpack Compose + Navigation 3)**, package `com.drnitz.calci`. Adaptive by design: `NavigationSuiteScaffold` gives a bottom bar on phones and a navigation rail on larger screens, Navigation 3 `ListDetailSceneStrategy` shows the tools list and a tool side by side on tablets and desktops, the tool grid grows columns with the available width, and all screen state survives configuration changes.
+- `calci-compose/`: **the app (Kotlin + Jetpack Compose + Navigation 3)**, package `com.drnitz.calci`. Adaptive by design: a bottom bar under 600dp and a navigation rail above it, a tool grid that grows columns with the width, a calculator that moves the scientific keys into their own column from 600dp up instead of hiding them behind a toggle, and screen state that survives configuration changes.
 
 Source layout (`calci-compose/app/src/main/java/com/drnitz/calci/`):
 
-- `MainActivity.kt`: routes, app shell, tools grid, calculator, converter, history, small tools
+- `MainActivity.kt`: routes, app shell, tools, calculator, converter, history, small tools
+- `Theme.kt`: palette, type, spacing and radii for both themes
 - `CalcEngine.kt`: expression parser and number formatting
 - `Units.kt`: unit converter data (13 categories, 120+ units)
-- `Storage.kt`: history, saved in one preferences file
+- `Storage.kt`: history and theme choice, in one preferences file
+
+`skills/design.md` holds the design direction with the measured contrast of every color pairing in use.
 
 ## Features
 
 ### Scientific calculator
-- Arithmetic, parentheses, percentage, `AC`
+- Arithmetic, parentheses, percentage, `AC`, `Del`
 - `sin`, `cos`, `tan`, `ln`, `log`, `√`, `x²`, `xʸ`, `n!`, `1/x`, `π`, `e`
-- DEG/RAD toggle, live preview, keyboard shortcuts on desktop, copy result
+- DEG/RAD toggle, live preview, copy result
 - History of the last 100 calculations
 
 ### Unit converter (13 categories, 120+ units)
-Length, Weight/Mass, Temperature, Area, Volume, Speed, Time, Data/Storage, Energy, Pressure, Angle, Frequency and Fuel Economy. Live conversion and swap units.
+Length, Weight/Mass, Temperature, Area, Volume, Speed, Time, Data/Storage, Energy, Pressure, Angle, Frequency and Fuel Economy. Live conversion and swap units. From 600dp up the two sides sit next to each other with Swap between them.
 
 ### Small tools
 Percentage, ratio, average, prime checker and number generator.
 
 ### Design
-One neutral dark ramp with a single amber accent, four type sizes, no borders, no icons beyond the back arrow, and no animation.
+One neutral ramp plus one amber accent, five type sizes, one control shape and
+one spacing scale across every screen. No gradients, glow, shadow, dividers or
+decoration, and the accent appears only where the app asks something of you:
+the active destination, the tool glyphs, and the `=` key. Light and dark mode
+are both shipped, chosen from the Tools screen, and both pass WCAG AA contrast.
+Buttons and keys keep their own keyboard focus ring, every field has a visible
+label, and controls are at least 44dp tall.
 
 ## Build the Compose version
 

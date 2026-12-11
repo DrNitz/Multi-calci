@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The window behind the composition, so a cold start never flashes the
+         other theme. MainActivity picks between them from the saved choice. -->
+    <color name="calci_dark">#FF0B0B0B</color>
+    <color name="calci_light">#FFF4F4F4</color>
+</resources>

@@ -8,9 +8,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,6 +22,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -42,17 +46,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
-import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
-import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
-import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
-import androidx.compose.material3.adaptive.navigationsuite.ExperimentalMaterial3AdaptiveNavigationSuiteApi
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveNavigationSuiteApi
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,23 +57,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -97,80 +91,36 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { CalciTheme { CalciApp() } }
+        val saved = loadDarkTheme(this)
+        applyThemeToWindow(saved)
+        setContent {
+            var dark by rememberSaveable { mutableStateOf(saved) }
+            CalciTheme(dark) {
+                CalciApp(
+                    dark = dark,
+                    onToggleTheme = {
+                        dark = !dark
+                        saveDarkTheme(this@MainActivity, dark)
+                        applyThemeToWindow(dark)
+                    }
+                )
+            }
+        }
+    }
+
+    // Status bar icons follow the app's theme, and the window behind the
+    // composition matches it, so a cold start never flashes the other mode.
+    private fun applyThemeToWindow(dark: Boolean) {
+        window.setBackgroundDrawableResource(if (dark) R.color.calci_dark else R.color.calci_light)
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
     }
 }
 
 // ---------------------------------------------------------------------------
-// One neutral ramp and one accent.
-// ---------------------------------------------------------------------------
-private val Accent = Color(0xFFFFC107)
-private val Bg = Color(0xFF0B0B0B)
-private val Panel = Color(0xFF171717)
-private val Muted = Color(0xFF9E9E9E)
-private val TextColor = Color.White
-
-// Four sizes, regular and bold only.
-private val Display = TextStyle(
-    fontSize = 32.sp,
-    fontWeight = FontWeight.Bold,
-    fontFeatureSettings = "tnum"
-)
-private val Title = TextStyle(
-    fontSize = 20.sp,
-    fontWeight = FontWeight.Bold,
-    fontFeatureSettings = "tnum"
-)
-private val Body = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Normal)
-private val Label = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Normal)
-
-// Spacing scale: 4, 8, 12, 16, 24.
-private val Gap = 8.dp
-private val Gutter = 16.dp
-private val Block = 24.dp
-private val ControlRadius = 8.dp
-private val SurfaceRadius = 12.dp
-
-private val CalciColors = darkColorScheme(
-    primary = Accent,
-    onPrimary = Color.Black,
-    primaryContainer = Accent,
-    onPrimaryContainer = Color.Black,
-    secondary = Muted,
-    onSecondary = Color.Black,
-    secondaryContainer = Panel,
-    onSecondaryContainer = Accent,
-    tertiary = Muted,
-    onTertiary = Color.Black,
-    tertiaryContainer = Panel,
-    onTertiaryContainer = Accent,
-    background = Bg,
-    onBackground = TextColor,
-    surface = Panel,
-    onSurface = TextColor,
-    surfaceVariant = Panel,
-    onSurfaceVariant = Muted,
-    surfaceContainerLowest = Bg,
-    surfaceContainerLow = Bg,
-    surfaceContainer = Panel,
-    surfaceContainerHigh = Panel,
-    surfaceContainerHighest = Panel,
-    surfaceBright = Panel,
-    surfaceDim = Bg,
-    inverseSurface = TextColor,
-    inverseOnSurface = Bg,
-    outline = Muted,
-    outlineVariant = Panel,
-    scrim = Color.Black
-)
-
-@Composable
-fun CalciTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = CalciColors, content = content)
-}
-
-// ---------------------------------------------------------------------------
-// Tools
+// Tools: the 8 things this app does
 // ---------------------------------------------------------------------------
 private data class Tool(val id: String, val name: String, val glyph: String)
 
@@ -195,40 +145,59 @@ private fun toolDestination(id: String): NavKey = when (id) {
 }
 
 // ---------------------------------------------------------------------------
-// App shell: adaptive navigation, list-detail scenes for the tools
+// Keypad
 // ---------------------------------------------------------------------------
-@OptIn(
-    ExperimentalMaterial3Api::class,
-    ExperimentalMaterial3AdaptiveApi::class,
-    ExperimentalMaterial3AdaptiveNavigationSuiteApi::class
+private val SciRows = listOf(
+    listOf("sin", "cos", "tan"),
+    listOf("ln", "log", "√"),
+    listOf("x²", "xʸ", "π"),
+    listOf("e", "n!", "1/x")
 )
+private val SciFirstRow = listOf("sin", "cos", "tan", "log")
+private val SciExtraRows = listOf(
+    listOf("ln", "e", "π", "xʸ"),
+    listOf("√", "x²", "n!", "1/x")
+)
+private val KeypadRows = listOf(
+    listOf("AC", "%", "(", ")"),
+    listOf("7", "8", "9", "÷"),
+    listOf("4", "5", "6", "×"),
+    listOf("1", "2", "3", "−"),
+    listOf("0", ".", "Del", "+")
+)
+
+// ---------------------------------------------------------------------------
+// App shell: adaptive navigation, one column of content
+//
+// There is no permanent list pane. The tool list holds 8 items, so a pane
+// would spend a third of a tablet screen repeating what the user learns in a
+// day, and take that width away from the keypad.
+// ---------------------------------------------------------------------------
+@OptIn(ExperimentalMaterial3AdaptiveNavigationSuiteApi::class)
 @Composable
-fun CalciApp() {
+fun CalciApp(dark: Boolean, onToggleTheme: () -> Unit) {
     val backStack = rememberNavBackStack(ToolsNav)
     val context = LocalContext.current
     val history = remember(context) { HistoryStore(context) }
+    val wide = LocalConfiguration.current.screenWidthDp >= WideLayoutDp
 
-    // Panes sit flush: no spacer between the list and the detail.
-    val adaptiveInfo = currentWindowAdaptiveInfoV2()
-    val directive = remember(adaptiveInfo) {
-        calculatePaneScaffoldDirective(adaptiveInfo).copy(horizontalPartitionSpacerSize = 0.dp)
-    }
-    val listDetail = rememberListDetailSceneStrategy<NavKey>(directive = directive)
-
-    // Below the medium width class the detail replaces the list, so it keeps a back arrow.
-    val sideBySide = LocalConfiguration.current.screenWidthDp >= 600
-
-    // A tool detail belongs to the Tools section, so the rail keeps it highlighted.
     val current = backStack.lastOrNull()
-    val selectedTopLevel: NavKey? = if (current is ToolNav) ToolsNav else current
+    val selected: NavKey? = if (current is ToolNav) ToolsNav else current
 
     NavigationSuiteScaffold(
         navigationSuiteItems = {
             fun navItem(label: String, glyph: String, key: NavKey) {
                 item(
-                    icon = { Text(glyph, style = Title, textAlign = TextAlign.Center) },
-                    label = { Text(label, style = Label) },
-                    selected = selectedTopLevel == key,
+                    icon = {
+                        Text(
+                            glyph,
+                            style = TitleText,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.clearAndSetSemantics {}
+                        )
+                    },
+                    label = { Text(label, style = LabelText) },
+                    selected = selected == key,
                     onClick = {
                         if (backStack.lastOrNull() != key) {
                             if (backStack.size > 1) backStack[backStack.lastIndex] = key
@@ -237,7 +206,7 @@ fun CalciApp() {
                     }
                 )
             }
-            navItem("Tools", "≡", ToolsNav)
+            navItem("Tools", "▦", ToolsNav)
             navItem("Calculator", "∑", CalcNav)
             navItem("Units", "⇄", UnitsNav)
             navItem("History", "◷", HistoryNav)
@@ -246,31 +215,95 @@ fun CalciApp() {
         NavDisplay(
             backStack = backStack,
             onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
-            sceneStrategies = listOf(listDetail),
             entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator()),
             entryProvider = entryProvider {
-                entry<ToolsNav>(
-                    metadata = ListDetailSceneStrategy.listPane(
-                        detailPlaceholder = { EmptyPane() }
+                entry<ToolsNav> {
+                    ToolsScreen(
+                        dark = dark,
+                        onToggleTheme = onToggleTheme,
+                        onOpen = { backStack.add(toolDestination(it)) }
                     )
-                ) {
-                    ToolsScreen(onOpen = { backStack.add(toolDestination(it)) })
                 }
-                entry<CalcNav>(metadata = ListDetailSceneStrategy.detailPane()) {
-                    CalculatorScreen(history)
+                entry<CalcNav> { CalculatorScreen(history = history, wide = wide) }
+                entry<UnitsNav> { ConverterScreen(wide = wide) }
+                entry<HistoryNav> { HistoryScreen(history = history) }
+                entry<ToolNav> { key ->
+                    ToolScreen(id = key.id, onBack = { backStack.removeLastOrNull() })
                 }
-                entry<UnitsNav>(metadata = ListDetailSceneStrategy.detailPane()) {
-                    ConverterScreen()
-                }
-                entry<HistoryNav>(metadata = ListDetailSceneStrategy.detailPane()) {
-                    HistoryScreen(history)
-                }
-                entry<ToolNav>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
-                    ToolScreen(
-                        id = key.id,
-                        showBack = !sideBySide,
-                        onBack = { backStack.removeLastOrNull() }
-                    )
+            }
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Shared pieces
+// ---------------------------------------------------------------------------
+@Composable
+private fun ScreenTitle(title: String, onBack: (() -> Unit)? = null) {
+    if (onBack == null) {
+        Text(title, style = TitleText)
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // The platform's own back affordance, and the only icon in the app.
+            IconButton(onBack) { Icon(Icons.Default.ArrowBack, "Back") }
+            Text(title, style = TitleText)
+        }
+    }
+}
+
+@Composable
+private fun ActionLabel(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+    TextButton(onClick = onClick, enabled = enabled) {
+        Text(text, style = LabelText, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+// Visible keyboard focus, on every control the app draws itself.
+@Composable
+private fun Modifier.focusRing(radius: Dp): Modifier {
+    var focused by remember { mutableStateOf(false) }
+    val ring = LocalCalci.current.accentText
+    return this
+        .onFocusChanged { focused = it.isFocused }
+        .then(
+            if (focused) Modifier.border(FocusRing, ring, RoundedCornerShape(radius))
+            else Modifier
+        )
+}
+
+@Composable
+private fun CalciField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    hint: String = "",
+    numeric: Boolean = true
+) {
+    val p = LocalCalci.current
+    Column(modifier) {
+        FieldLabel(label)
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            textStyle = BodyText.copy(color = p.text),
+            cursorBrush = SolidColor(p.accentText),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(ControlHeight)
+                .controlSurface(p, ControlRadius)
+                .focusRing(ControlRadius)
+                .padding(horizontal = Gutter),
+            decorationBox = { inner ->
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+                    if (value.isEmpty() && hint.isNotEmpty()) {
+                        Text(hint, style = BodyText, color = p.muted, maxLines = 1)
+                    }
+                    inner()
                 }
             }
         )
@@ -278,207 +311,60 @@ fun CalciApp() {
 }
 
 @Composable
-private fun EmptyPane() {
-    Box(Modifier.fillMaxSize().padding(Block), contentAlignment = Alignment.Center) {
-        Text("Pick a tool from the list", style = Body, color = Muted)
-    }
+private fun FieldLabel(text: String) {
+    Text(
+        text,
+        style = LabelText,
+        color = LocalCalci.current.muted,
+        modifier = Modifier.padding(start = Gutter, bottom = 4.dp)
+    )
 }
 
 @Composable
-private fun ScreenTitle(title: String, onBack: (() -> Unit)? = null) {
-    if (onBack == null) Text(title, style = Title)
-    else Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onBack) { Icon(Icons.Default.ArrowBack, "Back", tint = TextColor) }
-        Text(title, style = Title)
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Tools: search field over an adaptive tile grid
-// ---------------------------------------------------------------------------
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ToolsScreen(onOpen: (String) -> Unit) {
-    var query by rememberSaveable { mutableStateOf("") }
-    val shown = tools.filter { it.name.contains(query, true) }
-
-    Scaffold(topBar = { TopAppBar(title = { ScreenTitle("Multi-Calci") }) }) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().background(Bg)) {
-            Field(
-                value = query,
-                onValueChange = { query = it },
-                hint = "Search tools",
-                numeric = false,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = Gap)
-            )
-            if (shown.isEmpty()) {
-                Text("No tools match", style = Body, color = Muted, modifier = Modifier.padding(Gutter))
-            } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(160.dp),
-                    contentPadding = PaddingValues(Gutter),
-                    horizontalArrangement = Arrangement.spacedBy(Gap),
-                    verticalArrangement = Arrangement.spacedBy(Gap),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    gridItems(shown, key = { it.id }) { tool ->
-                        ToolTile(tool, onClick = { onOpen(tool.id) })
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ToolTile(tool: Tool, onClick: () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .height(104.dp)
-            .background(Panel, RoundedCornerShape(SurfaceRadius))
-            .clickable(onClick = onClick)
-            .padding(Gutter),
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text(tool.glyph, style = Title, color = Accent)
-        Spacer(Modifier.height(Gap))
-        Text(tool.name, style = Body, color = TextColor, maxLines = 2)
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Calculator
-// ---------------------------------------------------------------------------
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun CalculatorScreen(history: HistoryStore) {
-    var expression by rememberSaveable { mutableStateOf("") }
-    var preview by rememberSaveable { mutableStateOf("0") }
-    var degrees by rememberSaveable { mutableStateOf(true) }
-    var lastAnswer by rememberSaveable { mutableDoubleStateOf(0.0) }
-    var justEvaluated by rememberSaveable { mutableStateOf(false) }
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    val context = LocalContext.current
-
-    fun refresh() {
-        if (expression.isBlank()) preview = "0"
-        else preview = try { ExpressionParser(expression, degrees).parse().fmt() } catch (_: Exception) { "" }
-    }
-
-    fun evaluate() {
-        try {
-            val value = ExpressionParser(expression, degrees).parse()
-            if (value.isNaN() || value.isInfinite()) throw ArithmeticException("Undefined")
-            lastAnswer = value
-            preview = value.fmt()
-            justEvaluated = true
-            history.add("$expression = ${value.fmt()}")
-        } catch (_: Exception) {
-            preview = "Error"
-        }
-    }
-
-    fun press(token: String) {
-        if (justEvaluated) { expression = ""; justEvaluated = false }
-        if (token == "C") { expression = ""; preview = "0"; return }
-        if (token == "⌫") expression = expression.dropLast(1)
-        else expression += when (token) {
-            "x²" -> "^2"
-            "xʸ" -> "^"
-            "√" -> "√("
-            "n!" -> "!"
-            "1/x" -> "1/("
-            "Ans" -> lastAnswer.fmt()
-            else -> token
-        }
-        refresh()
-    }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { ScreenTitle("Calculator") },
-                actions = {
-                    TextButton(
-                        onClick = { context.copyText(preview) },
-                        enabled = preview.isNotBlank() && preview != "Error"
-                    ) { Text("Copy", style = Body, color = Accent) }
-                    TextButton(onClick = { degrees = !degrees }) {
-                        Text(if (degrees) "DEG" else "RAD", style = Body, color = Accent)
-                    }
-                }
-            )
-        }
-    ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().background(Bg)) {
-            Column(
+private fun CalciPicker(
+    label: String,
+    value: String,
+    options: List<String>,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val p = LocalCalci.current
+    var open by rememberSaveable { mutableStateOf(false) }
+    Column(modifier) {
+        FieldLabel(label)
+        Box {
+            Row(
                 Modifier
-                    .weight(1.2f)
                     .fillMaxWidth()
-                    .padding(Gutter)
-                    .onPreviewKeyEvent { event ->
-                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                        val key = when (event.key) {
-                            Key.Zero -> "0"; Key.One -> "1"; Key.Two -> "2"; Key.Three -> "3"
-                            Key.Four -> "4"; Key.Five -> "5"; Key.Six -> "6"; Key.Seven -> "7"
-                            Key.Eight -> "8"; Key.Nine -> "9"; Key.Period -> "."
-                            Key.Plus -> "+"; Key.Minus -> "−"; Key.Multiply -> "×"
-                            Key.Slash -> "÷"; Key.Enter -> "="; Key.Backspace -> "⌫"
-                            Key.Escape -> "C"
-                            else -> null
-                        }
-                        if (key == null) false else {
-                            if (key == "=") evaluate() else press(key)
-                            true
-                        }
-                    },
-                verticalArrangement = Arrangement.Bottom,
-                horizontalAlignment = Alignment.End
+                    .height(ControlHeight)
+                    .controlSurface(p, ControlRadius)
+                    .focusRing(ControlRadius)
+                    .clickable(role = Role.DropdownList) { open = true }
+                    .padding(horizontal = Gutter),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(expression, style = Body, color = Muted, maxLines = 1)
-                Spacer(Modifier.height(Gap))
-                Text(preview, style = Display, color = TextColor, maxLines = 1)
+                Text(
+                    value,
+                    style = BodyText,
+                    color = p.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    "Change",
+                    style = LabelText,
+                    color = p.accentText,
+                    modifier = Modifier.clearAndSetSemantics {}
+                )
             }
-
-            Column(Modifier.weight(3.5f).fillMaxWidth().padding(horizontal = Gap, vertical = Gap)) {
-                val sciRow = listOf("sin", "cos", "tan", "log")
-                val sciExtra = listOf(
-                    listOf("ln", "e", "π", "xʸ"),
-                    listOf("√", "x²", "n!", "1/x")
-                )
-
-                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(Gap)) {
-                    sciRow.forEach { label -> CalcKey(label, Modifier.weight(1f)) { press(label) } }
-                    CalcKey(if (expanded) "▴" else "▾", Modifier.weight(1f)) { expanded = !expanded }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                options.forEachIndexed { index, option ->
+                    DropdownMenuItem(
+                        text = { Text(option, style = BodyText) },
+                        onClick = { onSelect(index); open = false }
+                    )
                 }
-                Spacer(Modifier.height(Gap))
-                if (expanded) {
-                    sciExtra.forEach { row ->
-                        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(Gap)) {
-                            row.forEach { label -> CalcKey(label, Modifier.weight(1f)) { press(label) } }
-                        }
-                        Spacer(Modifier.height(Gap))
-                    }
-                }
-
-                val rows = listOf(
-                    listOf("AC", "%", "(", ")"),
-                    listOf("7", "8", "9", "÷"),
-                    listOf("4", "5", "6", "×"),
-                    listOf("1", "2", "3", "−"),
-                    listOf("0", ".", "⌫", "+")
-                )
-                rows.forEach { row ->
-                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(Gap)) {
-                        row.forEach { label ->
-                            if (label == "AC") CalcKey(label, Modifier.weight(1f)) { press("C") }
-                            else CalcKey(label, Modifier.weight(1f)) { press(label) }
-                        }
-                    }
-                    Spacer(Modifier.height(Gap))
-                }
-                CalcKey("=", Modifier.fillMaxWidth().weight(1f), accent = true) { evaluate() }
             }
         }
     }
@@ -491,14 +377,259 @@ private fun CalcKey(
     accent: Boolean = false,
     onClick: () -> Unit
 ) {
+    val p = LocalCalci.current
+    val fill = if (accent) p.accent else p.control
+    val textColor = if (accent) p.onAccent else p.text
     Box(
         modifier
             .fillMaxHeight()
-            .background(if (accent) Accent else Panel, RoundedCornerShape(ControlRadius))
-            .clickable(onClick = onClick),
+            .background(fill, RoundedCornerShape(ControlRadius))
+            .border(
+                Hairline,
+                if (accent) p.accent else p.edge,
+                RoundedCornerShape(ControlRadius)
+            )
+            .focusRing(ControlRadius)
+            .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, style = Title, color = if (accent) Color.Black else TextColor, maxLines = 1)
+        Text(label, style = KeyText, color = textColor, maxLines = 1)
+    }
+}
+
+@Composable
+private fun ToolTile(tool: Tool, onClick: () -> Unit) {
+    val p = LocalCalci.current
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .height(112.dp)
+            .controlSurface(p, SurfaceRadius)
+            .focusRing(SurfaceRadius)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(Gutter),
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            tool.glyph,
+            style = TitleText,
+            color = p.accent,
+            modifier = Modifier.clearAndSetSemantics {}
+        )
+        Spacer(Modifier.height(Gap))
+        Text(tool.name, style = BodyText, color = p.text, maxLines = 2)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Tools
+// ---------------------------------------------------------------------------
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ToolsScreen(dark: Boolean, onToggleTheme: () -> Unit, onOpen: (String) -> Unit) {
+    val p = LocalCalci.current
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { ScreenTitle("Multi-Calci") },
+                actions = {
+                    ActionLabel(if (dark) "Light mode" else "Dark mode") { onToggleTheme() }
+                }
+            )
+        }
+    ) { padding ->
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(168.dp),
+            contentPadding = PaddingValues(Gutter),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(padding).fillMaxSize().background(p.body)
+        ) {
+            gridItems(tools, key = { it.id }) { tool ->
+                ToolTile(tool) { onOpen(tool.id) }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Calculator
+// ---------------------------------------------------------------------------
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CalculatorScreen(history: HistoryStore, wide: Boolean) {
+    val p = LocalCalci.current
+    var expression by rememberSaveable { mutableStateOf("") }
+    var preview by rememberSaveable { mutableStateOf("0") }
+    var degrees by rememberSaveable { mutableStateOf(true) }
+    var justEvaluated by rememberSaveable { mutableStateOf(false) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+
+    fun refresh() {
+        preview = if (expression.isBlank()) "0"
+        else try {
+            ExpressionParser(expression, degrees).parse().fmt()
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    fun evaluate() {
+        try {
+            val value = ExpressionParser(expression, degrees).parse()
+            if (value.isNaN() || value.isInfinite()) throw ArithmeticException("Undefined")
+            preview = value.fmt()
+            justEvaluated = true
+            history.add("$expression = ${value.fmt()}")
+        } catch (_: Exception) {
+            preview = "Error"
+        }
+    }
+
+    fun press(token: String) {
+        if (justEvaluated) { expression = ""; justEvaluated = false }
+        when (token) {
+            "AC" -> { expression = ""; preview = "0"; return }
+            "Del" -> expression = expression.dropLast(1)
+            "x²" -> expression += "^2"
+            "xʸ" -> expression += "^"
+            "√" -> expression += "√("
+            "n!" -> expression += "!"
+            "1/x" -> expression += "1/("
+            else -> expression += token
+        }
+        refresh()
+    }
+
+    // The keypad keeps a fixed key height (clamped) so it reads as an
+    // instrument on a tall tablet and still fits a short phone. Whatever is
+    // left over goes to the display above it.
+    val cap: Modifier =
+        if (wide) Modifier.widthIn(max = KeypadWidth).fillMaxWidth() else Modifier.fillMaxWidth()
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { ScreenTitle("Calculator") },
+                actions = {
+                    ActionLabel(
+                        text = if (degrees) "DEG" else "RAD",
+                        onClick = { degrees = !degrees }
+                    )
+                    ActionLabel(
+                        text = "Copy",
+                        enabled = preview.isNotBlank() && preview != "Error",
+                        onClick = { context.copyText(preview) }
+                    )
+                }
+            )
+        }
+    ) { padding ->
+        BoxWithConstraints(Modifier.padding(padding).fillMaxSize().background(p.body)) {
+            val rowCount = if (wide) 5 else if (expanded) 8 else 6
+            val displayMin = 104.dp
+            val chrome = (rowCount + 1) * Gap + ControlHeight
+            val rowHeight =
+                ((maxHeight - displayMin - chrome) / rowCount).coerceIn(44.dp, 80.dp)
+
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                InstrumentScale {
+                    Column(
+                        Modifier.weight(1f).then(cap).padding(Gutter),
+                        verticalArrangement = Arrangement.Bottom,
+                        horizontalAlignment = Alignment.End
+                    ) {
+                        Text(
+                            expression,
+                            style = BodyText,
+                            color = p.muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(Gap))
+                        Text(preview, style = DisplayText, color = p.text, maxLines = 1)
+                    }
+
+                    Column(
+                        Modifier
+                            .then(cap)
+                            .padding(horizontal = Gutter)
+                            .padding(bottom = Gap),
+                        verticalArrangement = Arrangement.spacedBy(Gap)
+                    ) {
+                        if (wide) {
+                            WideKeys(rowHeight = rowHeight, onKey = ::press)
+                        } else {
+                            KeyRows(
+                                rows = listOf(SciFirstRow) +
+                                    (if (expanded) SciExtraRows else emptyList()),
+                                rowHeight = rowHeight,
+                                toggle = if (expanded) "Less" else "More",
+                                onToggle = { expanded = !expanded },
+                                onKey = ::press
+                            )
+                            KeyRows(rows = KeypadRows, rowHeight = rowHeight, onKey = ::press)
+                        }
+                        CalcKey("=", Modifier.fillMaxWidth().height(ControlHeight), accent = true) {
+                            evaluate()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// One block of key rows at a fixed height. The first row can carry the
+// More/Less toggle, which is how the compact keypad reaches its extra keys.
+@Composable
+private fun KeyRows(
+    rows: List<List<String>>,
+    rowHeight: Dp,
+    onKey: (String) -> Unit,
+    toggle: String? = null,
+    onToggle: (() -> Unit)? = null
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Gap)) {
+        rows.forEachIndexed { index, row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Gap)) {
+                row.forEach { label ->
+                    CalcKey(label, Modifier.weight(1f).height(rowHeight)) { onKey(label) }
+                }
+                if (index == 0 && toggle != null && onToggle != null) {
+                    CalcKey(toggle, Modifier.weight(1f).height(rowHeight)) { onToggle() }
+                }
+            }
+        }
+    }
+}
+
+// On a wide screen the scientific keys are a column of their own instead of a
+// toggle, so nothing hides. The column pads to five rows so every key keeps
+// the same height and the two regions line up row for row.
+@Composable
+private fun WideKeys(rowHeight: Dp, onKey: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Gap)) {
+        Column(Modifier.weight(3f), verticalArrangement = Arrangement.spacedBy(Gap)) {
+            SciRows.forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Gap)) {
+                    row.forEach { label ->
+                        CalcKey(label, Modifier.weight(1f).height(rowHeight)) { onKey(label) }
+                    }
+                }
+            }
+            Spacer(Modifier.height(rowHeight))
+        }
+        Column(Modifier.weight(4f), verticalArrangement = Arrangement.spacedBy(Gap)) {
+            KeypadRows.forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Gap)) {
+                    row.forEach { label ->
+                        CalcKey(label, Modifier.weight(1f).height(rowHeight)) { onKey(label) }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -512,7 +643,8 @@ private fun Context.copyText(text: String) {
 // ---------------------------------------------------------------------------
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ConverterScreen() {
+private fun ConverterScreen(wide: Boolean) {
+    val p = LocalCalci.current
     var categoryIndex by rememberSaveable { mutableIntStateOf(0) }
     var valueText by rememberSaveable { mutableStateOf("1") }
     var fromIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -523,7 +655,15 @@ private fun ConverterScreen() {
         if (value == null) "Enter a number"
         else try {
             category.units[toIndex].fromBase(category.units[fromIndex].toBase(value)).fmt()
-        } catch (_: Exception) { "Error" }
+        } catch (_: Exception) {
+            "Error"
+        }
+    }
+
+    fun swap() {
+        val held = fromIndex
+        fromIndex = toIndex
+        toIndex = held
     }
 
     Scaffold(topBar = { TopAppBar(title = { ScreenTitle("Unit converter") }) }) { padding ->
@@ -531,77 +671,114 @@ private fun ConverterScreen() {
             Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .background(Bg)
-                .verticalScroll(rememberScrollState())
-                .padding(Gutter)
+                .background(p.body)
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Picker("Category", category.name, categories.map { it.name }) { index ->
-                categoryIndex = index
-                fromIndex = 0
-                toIndex = 1.coerceAtMost(categories[index].units.lastIndex)
+            Column(
+                Modifier
+                    .then(if (wide) Modifier.widthIn(max = KeypadWidth).fillMaxWidth() else Modifier.fillMaxWidth())
+                    .padding(Gutter)
+            ) {
+                CalciPicker(
+                    label = "Category",
+                    value = category.name,
+                    options = categories.map { it.name },
+                    onSelect = { index ->
+                        categoryIndex = index
+                        fromIndex = 0
+                        toIndex = 1.coerceAtMost(categories[index].units.lastIndex)
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(Block))
+
+                if (wide) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                        Column(Modifier.weight(1f)) {
+                            CalciField(
+                                label = "Value",
+                                value = valueText,
+                                onValueChange = { valueText = it },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(Modifier.height(Gap))
+                            CalciPicker(
+                                label = "From",
+                                value = category.units[fromIndex].label,
+                                options = category.units.map { it.label },
+                                onSelect = { fromIndex = it },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        Column(
+                            Modifier.padding(horizontal = Gap).padding(top = 22.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            ActionLabel("Swap") { swap() }
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Readout(label = "Result", value = result, modifier = Modifier.fillMaxWidth())
+                            Spacer(Modifier.height(Gap))
+                            CalciPicker(
+                                label = "To",
+                                value = category.units[toIndex].label,
+                                options = category.units.map { it.label },
+                                onSelect = { toIndex = it },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                } else {
+                    CalciField(
+                        label = "Value",
+                        value = valueText,
+                        onValueChange = { valueText = it },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(Gap))
+                    CalciPicker(
+                        label = "From",
+                        value = category.units[fromIndex].label,
+                        options = category.units.map { it.label },
+                        onSelect = { fromIndex = it },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(Gap))
+                    TextButton(onClick = { swap() }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Swap units", style = BodyText, color = MaterialTheme.colorScheme.primary)
+                    }
+                    Spacer(Modifier.height(Gap))
+                    Readout(label = "Result", value = result, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(Gap))
+                    CalciPicker(
+                        label = "To",
+                        value = category.units[toIndex].label,
+                        options = category.units.map { it.label },
+                        onSelect = { toIndex = it },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
-            Spacer(Modifier.height(Block))
-            Field(
-                value = valueText,
-                onValueChange = { valueText = it },
-                hint = "Value",
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(Gap))
-            Picker("From", category.units[fromIndex].label, category.units.map { it.label }) { fromIndex = it }
-            Spacer(Modifier.height(Gap))
-            TextButton(
-                onClick = { val held = fromIndex; fromIndex = toIndex; toIndex = held },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Swap units", style = Body, color = Accent) }
-            Spacer(Modifier.height(Gap))
-            Text(
-                result,
-                style = Display,
-                color = TextColor,
-                maxLines = 1,
-                textAlign = TextAlign.End,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(Gap))
-            Picker("To", category.units[toIndex].label, category.units.map { it.label }) { toIndex = it }
         }
     }
 }
 
 @Composable
-private fun Picker(
-    label: String,
-    selected: String,
-    options: List<String>,
-    onSelect: (Int) -> Unit
-) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    Box {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .background(Panel, RoundedCornerShape(ControlRadius))
-                .clickable { expanded = true }
-                .padding(horizontal = Gutter),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                "$label: $selected",
-                style = Body,
-                color = TextColor,
-                maxLines = 1,
-                modifier = Modifier.weight(1f)
-            )
-            Text("▾", style = Body, color = Muted)
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            options.forEachIndexed { index, option ->
-                DropdownMenuItem(
-                    text = { Text(option, style = Body) },
-                    onClick = { onSelect(index); expanded = false }
-                )
+private fun Readout(label: String, value: String, modifier: Modifier = Modifier) {
+    val p = LocalCalci.current
+    Column(modifier) {
+        FieldLabel(label)
+        InstrumentScale {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(ControlHeight)
+                    .controlSurface(p, ControlRadius)
+                    .padding(horizontal = Gutter),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Text(value, style = DisplayText, color = p.text, maxLines = 1)
             }
         }
     }
@@ -613,33 +790,66 @@ private fun Picker(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HistoryScreen(history: HistoryStore) {
+    val p = LocalCalci.current
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { ScreenTitle("History") },
                 actions = {
-                    if (history.items.isNotEmpty()) {
-                        TextButton(onClick = { history.clear() }) {
-                            Text("Clear", style = Body, color = Accent)
-                        }
+                    ActionLabel("Clear history", enabled = history.items.isNotEmpty()) {
+                        history.clear()
                     }
                 }
             )
         }
     ) { padding ->
         if (history.items.isEmpty()) {
-            Box(Modifier.padding(padding).fillMaxSize().background(Bg), contentAlignment = Alignment.Center) {
-                Text("No calculations yet", style = Body, color = Muted)
+            Box(
+                Modifier.padding(padding).fillMaxSize().background(p.body),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    Modifier.widthIn(max = ReadingWidth).padding(Gutter),
+                    verticalArrangement = Arrangement.spacedBy(Gap)
+                ) {
+                    Text("Nothing calculated yet", style = BodyText, color = p.text)
+                    Text(
+                        "Evaluate something on the Calculator screen and it lands here, newest first.",
+                        style = LabelText,
+                        color = p.muted
+                    )
+                }
             }
         } else {
-            LazyColumn(Modifier.padding(padding).fillMaxSize().background(Bg)) {
+            LazyColumn(
+                Modifier.padding(padding).fillMaxSize().background(p.body),
+                contentPadding = PaddingValues(vertical = Gap),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 items(history.items) { line ->
-                    Text(
-                        line,
-                        style = Body,
-                        color = TextColor,
-                        modifier = Modifier.fillMaxWidth().padding(Gutter, 12.dp)
-                    )
+                    Row(
+                        Modifier
+                            .widthIn(max = ReadingWidth)
+                            .fillMaxWidth()
+                            .padding(horizontal = Gutter, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            line.substringBefore(" = "),
+                            style = BodyText,
+                            color = p.muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(Gutter))
+                        Text(
+                            line.substringAfter(" = ", line),
+                            style = KeyText,
+                            color = p.text,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }
@@ -651,7 +861,8 @@ private fun HistoryScreen(history: HistoryStore) {
 // ---------------------------------------------------------------------------
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ToolScreen(id: String, showBack: Boolean, onBack: () -> Unit) {
+private fun ToolScreen(id: String, onBack: () -> Unit) {
+    val p = LocalCalci.current
     val tool = toolById[id] ?: return
     var first by rememberSaveable(id) { mutableStateOf("") }
     var second by rememberSaveable(id) { mutableStateOf("") }
@@ -666,33 +877,33 @@ private fun ToolScreen(id: String, showBack: Boolean, onBack: () -> Unit) {
     val secondLabel = if (id == "percentage") "Percent" else "Second value"
 
     Scaffold(
-        topBar = {
-            TopAppBar(title = { ScreenTitle(tool.name, if (showBack) onBack else null) })
-        }
+        topBar = { TopAppBar(title = { ScreenTitle(tool.name, onBack) }) }
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().background(Bg).padding(Gutter)) {
-            Field(
-                value = first,
-                onValueChange = { first = it },
-                hint = firstLabel,
-                modifier = Modifier.fillMaxWidth()
-            )
-            if (twoFields) {
-                Spacer(Modifier.height(Gap))
-                Field(
-                    value = second,
-                    onValueChange = { second = it },
-                    hint = secondLabel,
+        Box(
+            Modifier.padding(padding).fillMaxSize().background(p.body),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            Column(
+                Modifier.widthIn(max = ReadingWidth).fillMaxWidth().padding(Gutter),
+                verticalArrangement = Arrangement.spacedBy(Gap)
+            ) {
+                CalciField(
+                    label = firstLabel,
+                    value = first,
+                    onValueChange = { first = it },
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (twoFields) {
+                    CalciField(
+                        label = secondLabel,
+                        value = second,
+                        onValueChange = { second = it },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                Spacer(Modifier.height(Gap))
+                Readout(label = "Result", value = toolResult(id, first, second))
             }
-            Spacer(Modifier.height(Block))
-            Text(
-                toolResult(id, first, second),
-                style = Display,
-                color = Accent,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
     }
 }
@@ -740,38 +951,6 @@ private fun isPrime(n: Long): Boolean {
 }
 
 // ---------------------------------------------------------------------------
-// One text field style for the whole app: a filled surface, no outline.
-// ---------------------------------------------------------------------------
-@Composable
-private fun Field(
-    value: String,
-    onValueChange: (String) -> Unit,
-    hint: String,
-    modifier: Modifier = Modifier,
-    numeric: Boolean = true
-) {
-    BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        singleLine = true,
-        textStyle = Body.copy(color = TextColor),
-        cursorBrush = SolidColor(Accent),
-        keyboardOptions = KeyboardOptions(
-            keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text
-        ),
-        modifier = modifier
-            .background(Panel, RoundedCornerShape(ControlRadius))
-            .padding(horizontal = Gutter, vertical = 16.dp),
-        decorationBox = { inner ->
-            Box(contentAlignment = Alignment.CenterStart) {
-                if (value.isEmpty()) Text(hint, style = Body, color = Muted, maxLines = 1)
-                inner()
-            }
-        }
-    )
-}
-
-// ---------------------------------------------------------------------------
 // Form-factor previews
 // ---------------------------------------------------------------------------
 @Preview(name = "Phone", device = Devices.PHONE, showBackground = true)
@@ -783,11 +962,15 @@ annotation class FormFactorPreviews
 @FormFactorPreviews
 @Composable
 private fun ToolsPreview() {
-    CalciTheme { ToolsScreen(onOpen = {}) }
+    CalciTheme(dark = true) {
+        ToolsScreen(dark = true, onToggleTheme = {}, onOpen = {})
+    }
 }
 
 @FormFactorPreviews
 @Composable
 private fun ToolPreview() {
-    CalciTheme { ToolScreen(id = "percentage", showBack = true, onBack = {}) }
+    CalciTheme(dark = false) {
+        ToolScreen(id = "percentage", onBack = {})
+    }
 }

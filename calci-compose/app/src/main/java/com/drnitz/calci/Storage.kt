@@ -8,9 +8,17 @@ import androidx.compose.runtime.mutableStateListOf
 // ---------------------------------------------------------------------------
 private const val PREFS = "calci_prefs"
 private const val KEY_HISTORY = "history"
+private const val KEY_DARK = "dark"
 
 private fun prefs(context: Context) =
     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+internal fun loadDarkTheme(context: Context): Boolean =
+    prefs(context).getBoolean(KEY_DARK, true)
+
+internal fun saveDarkTheme(context: Context, dark: Boolean) {
+    prefs(context).edit().putBoolean(KEY_DARK, dark).apply()
+}
 
 internal class HistoryStore(private val context: Context) {
     val items = mutableStateListOf<String>()
