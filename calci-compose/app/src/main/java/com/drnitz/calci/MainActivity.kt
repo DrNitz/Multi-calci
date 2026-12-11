@@ -218,13 +218,17 @@ fun CalciApp() {
     // Below the medium width class the detail replaces the list, so it keeps a back arrow.
     val sideBySide = LocalConfiguration.current.screenWidthDp >= 600
 
+    // A tool detail belongs to the Tools section, so the rail keeps it highlighted.
+    val current = backStack.lastOrNull()
+    val selectedTopLevel: NavKey? = if (current is ToolNav) ToolsNav else current
+
     NavigationSuiteScaffold(
         navigationSuiteItems = {
             fun navItem(label: String, glyph: String, key: NavKey) {
                 item(
                     icon = { Text(glyph, style = Title, textAlign = TextAlign.Center) },
                     label = { Text(label, style = Label) },
-                    selected = backStack.lastOrNull() == key,
+                    selected = selectedTopLevel == key,
                     onClick = {
                         if (backStack.lastOrNull() != key) {
                             if (backStack.size > 1) backStack[backStack.lastIndex] = key
@@ -307,15 +311,19 @@ private fun ToolsScreen(onOpen: (String) -> Unit) {
                 numeric = false,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = Gap)
             )
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(160.dp),
-                contentPadding = PaddingValues(Gutter),
-                horizontalArrangement = Arrangement.spacedBy(Gap),
-                verticalArrangement = Arrangement.spacedBy(Gap),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                gridItems(shown, key = { it.id }) { tool ->
-                    ToolTile(tool, onClick = { onOpen(tool.id) })
+            if (shown.isEmpty()) {
+                Text("No tools match", style = Body, color = Muted, modifier = Modifier.padding(Gutter))
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(160.dp),
+                    contentPadding = PaddingValues(Gutter),
+                    horizontalArrangement = Arrangement.spacedBy(Gap),
+                    verticalArrangement = Arrangement.spacedBy(Gap),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    gridItems(shown, key = { it.id }) { tool ->
+                        ToolTile(tool, onClick = { onOpen(tool.id) })
+                    }
                 }
             }
         }
