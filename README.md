@@ -4,7 +4,7 @@ A scientific calculator and unit converter for Android.
 
 ## Modules
 
-- `calci-compose/`: **the app (Kotlin + Jetpack Compose + Navigation 3)**, package `com.drnitz.calci`. Adaptive by design: a bottom bar under 600dp and a navigation rail above it, a tool grid that grows columns with the width, a calculator that moves the scientific keys into their own column from 600dp up instead of hiding them behind a toggle, and screen state that survives configuration changes.
+- `calci-compose/`: **the app (Kotlin + Jetpack Compose + Navigation 3)**, package `com.drnitz.calci`. Adaptive by design: a bottom bar under 600dp and a navigation rail above it, a tool grid that grows columns with the width, a calculator that from 600dp up sits as one centred block with the readout in a left column and the keys in a right column instead of hiding the scientific keys behind a toggle, and screen state that survives configuration changes.
 
 Source layout (`calci-compose/app/src/main/java/com/drnitz/calci/`):
 

@@ -83,10 +83,14 @@ tabular digits rather than a downloaded face.
 ## Layout rules
 
 - Compact (under 600dp wide): bottom navigation, one column, the scientific
-  keys behind More.
-- Medium and up (600dp and wider): navigation rail, and the calculator splits
-  into a scientific column beside the numeric keypad, so nothing hides behind
-  a toggle. The converter puts From and To side by side with Swap between them.
+  keys behind More, the readout above the keys.
+- Medium and up (600dp and wider): navigation rail. The calculator becomes one
+  block centred on the body with the readout in a left column and the keys in a
+  right column, so the reading side and the working side each have their own
+  space instead of the readout floating above a tall empty field. The converter
+  puts From and To side by side with Swap between them.
+- A long result steps down to 30sp or 22sp so it stays whole on one line; at
+  36sp a twenty two digit number is wider than the reading column.
 - Reading surfaces (fields, results, history) cap at 560dp and center; the
   screens that put two regions side by side cap at 760dp; the tool grid does
   not cap, because more columns scan faster for a catalog.

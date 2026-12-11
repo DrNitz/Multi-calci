@@ -89,6 +89,12 @@ Each phase is one build, installable and testable on the tablet on its own.
 
 ### Phase A: layout fixes and small wins
 
+**Shipped in v3.3 on 2026-12-11.** The wide calculator split, the light mode
+tool glyph contrast, the percentage note, and the readout size steps that stop
+a long number being cut off. Two items wait for the phase that can support
+them: the unit toggle needs a tool with exactly two units (Phase B), and the
+fraction forms need the exact engine (Phase C).
+
 - Wide calculator: readout in a left column, keypad in a right column, instead
   of the readout floating above a 640dp empty field. Shot 1's split idea, our
   content.

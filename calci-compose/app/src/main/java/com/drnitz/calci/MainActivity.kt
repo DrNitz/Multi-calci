@@ -413,7 +413,7 @@ private fun ToolTile(tool: Tool, onClick: () -> Unit) {
         Text(
             tool.glyph,
             style = TitleText,
-            color = p.accent,
+            color = p.accentText,
             modifier = Modifier.clearAndSetSemantics {}
         )
         Spacer(Modifier.height(Gap))
@@ -528,39 +528,61 @@ private fun CalculatorScreen(history: HistoryStore, wide: Boolean) {
     ) { padding ->
         BoxWithConstraints(Modifier.padding(padding).fillMaxSize().background(p.body)) {
             val rowCount = if (wide) 5 else if (expanded) 8 else 6
-            val displayMin = 104.dp
+            val displayMin = if (wide) 0.dp else 104.dp
             val chrome = Gap.value * (rowCount + 1) + ControlHeight.value
             val rowHeight =
                 (((maxHeight - displayMin).value - chrome) / rowCount).coerceIn(44f, 80f).dp
 
-            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                InstrumentScale {
-                    Column(
-                        Modifier.weight(1f).then(cap).padding(Gutter),
-                        verticalArrangement = Arrangement.Bottom,
-                        horizontalAlignment = Alignment.End
+            if (wide) {
+                // Reading side on the left, keys on the right, in one block
+                // centred on the body, instead of a readout floating above a
+                // tall empty field.
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Row(
+                        Modifier.padding(Gutter).then(cap),
+                        horizontalArrangement = Arrangement.spacedBy(Gutter),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            expression,
-                            style = BodyText,
-                            color = p.muted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.height(Gap))
-                        Text(preview, style = DisplayText, color = p.text, maxLines = 1)
+                        InstrumentScale {
+                            Box(
+                                Modifier.weight(1f),
+                                contentAlignment = Alignment.CenterEnd
+                            ) {
+                                Display(expression, preview)
+                            }
+                            Column(
+                                Modifier.weight(2f),
+                                verticalArrangement = Arrangement.spacedBy(Gap)
+                            ) {
+                                WideKeys(rowHeight = rowHeight, onKey = ::press)
+                                CalcKey(
+                                    "=",
+                                    Modifier.fillMaxWidth().height(ControlHeight),
+                                    accent = true
+                                ) { evaluate() }
+                            }
+                        }
                     }
-
-                    Column(
-                        Modifier
-                            .then(cap)
-                            .padding(horizontal = Gutter)
-                            .padding(bottom = Gap),
-                        verticalArrangement = Arrangement.spacedBy(Gap)
-                    ) {
-                        if (wide) {
-                            WideKeys(rowHeight = rowHeight, onKey = ::press)
-                        } else {
+                }
+            } else {
+                Column(
+                    Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    InstrumentScale {
+                        Box(
+                            Modifier.weight(1f).then(cap).padding(Gutter),
+                            contentAlignment = Alignment.BottomEnd
+                        ) {
+                            Display(expression, preview)
+                        }
+                        Column(
+                            Modifier
+                                .then(cap)
+                                .padding(horizontal = Gutter)
+                                .padding(bottom = Gap),
+                            verticalArrangement = Arrangement.spacedBy(Gap)
+                        ) {
                             KeyRows(
                                 rows = listOf(SciFirstRow) +
                                     (if (expanded) SciExtraRows else emptyList()),
@@ -570,15 +592,48 @@ private fun CalculatorScreen(history: HistoryStore, wide: Boolean) {
                                 onKey = ::press
                             )
                             KeyRows(rows = KeypadRows, rowHeight = rowHeight, onKey = ::press)
-                        }
-                        CalcKey("=", Modifier.fillMaxWidth().height(ControlHeight), accent = true) {
-                            evaluate()
+                            CalcKey(
+                                "=",
+                                Modifier.fillMaxWidth().height(ControlHeight),
+                                accent = true
+                            ) { evaluate() }
                         }
                     }
                 }
             }
         }
     }
+}
+
+// The calculator readout: what was typed, and the answer under it.
+@Composable
+private fun Display(expression: String, result: String) {
+    val p = LocalCalci.current
+    Column(horizontalAlignment = Alignment.End) {
+        Text(
+            expression,
+            style = BodyText,
+            color = p.muted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(Gap))
+        Text(
+            result,
+            style = readoutStyle(result.length),
+            color = p.text,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+// A long number steps down a size so it stays whole. A twenty two digit result
+// at 36sp needs more width than a phone or the reading column has.
+private fun readoutStyle(length: Int) = when {
+    length > 18 -> DisplayText.copy(fontSize = 22.sp)
+    length > 13 -> DisplayText.copy(fontSize = 30.sp)
+    else -> DisplayText
 }
 
 // One block of key rows at a fixed height. The first row can carry the
@@ -765,7 +820,12 @@ private fun ConverterScreen(wide: Boolean) {
 }
 
 @Composable
-private fun Readout(label: String, value: String, modifier: Modifier = Modifier) {
+private fun Readout(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    note: String? = null
+) {
     val p = LocalCalci.current
     Column(modifier) {
         FieldLabel(label)
@@ -778,8 +838,23 @@ private fun Readout(label: String, value: String, modifier: Modifier = Modifier)
                     .padding(horizontal = Gutter),
                 contentAlignment = Alignment.CenterStart
             ) {
-                Text(value, style = DisplayText, color = p.text, maxLines = 1)
+                Text(
+                    value,
+                    style = readoutStyle(value.length),
+                    color = p.text,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
+        }
+        if (note != null) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                note,
+                style = LabelText,
+                color = p.muted,
+                modifier = Modifier.padding(start = Gutter)
+            )
         }
     }
 }
@@ -902,7 +977,11 @@ private fun ToolScreen(id: String, onBack: () -> Unit) {
                     )
                 }
                 Spacer(Modifier.height(Gap))
-                Readout(label = "Result", value = toolResult(id, first, second))
+                Readout(
+                    label = "Result",
+                    value = toolResult(id, first, second),
+                    note = toolNote(id, first, second)
+                )
             }
         }
     }
@@ -938,8 +1017,27 @@ private fun toolResult(id: String, first: String, second: String): String {
     }
 }
 
-private fun gcd(a: Long, b: Long): Long = if (b == 0L) kotlin.math.abs(a) else gcd(b, a % b)
+// The working, where it is short enough to be worth a line: the two parts of a
+// percentage, and a ratio's decimal form. Exact values only, and nothing when
+// the inputs are not numbers yet.
+private fun toolNote(id: String, first: String, second: String): String? {
+    if (id == "percentage") {
+        val whole = first.toDoubleOrNull() ?: return null
+        val percent = second.toDoubleOrNull() ?: return null
+        if (percent < 0 || percent > 100) return null
+        val part = whole / 100 * percent
+        return "Part ${part.fmt()}, remaining ${(whole - part).fmt()}"
+    }
+    if (id == "ratio") {
+        val a = first.toDoubleOrNull() ?: return null
+        val b = second.toDoubleOrNull() ?: return null
+        if (b == 0.0) return null
+        return "Decimal ${(a / b).fmt()}"
+    }
+    return null
+}
 
+private fun gcd(a: Long, b: Long): Long = if (b == 0L) kotlin.math.abs(a) else gcd(b, a % b)
 private fun isPrime(n: Long): Boolean {
     if (n < 2) return false
     var i = 2L
