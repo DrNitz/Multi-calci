@@ -34,6 +34,10 @@ cd calci-compose
 
 Produces `app/build/outputs/apk/debug/app-debug.apk`.
 
+### GitHub Actions
+
+`.github/workflows/build-apk.yml` builds the same debug APK on every push to `main`, on pull requests, and on demand via **Run workflow**. The finished APK is attached to the workflow run as the `multi-calci-debug` artifact. Download it from the Actions tab; no local Android SDK or Gradle install is needed.
+
 The plain-Java version is built with Buddy's Android skill:
 
 ```sh
