@@ -17,13 +17,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -207,39 +206,33 @@ private fun PlaceholderPane() {
 @Composable
 private fun ToolsListScreen(onOpen: (NavKey) -> Unit) {
     Scaffold(topBar = { TopAppBar(title = { Text("Multi-Calci") }) }) { padding ->
-        LazyColumn(Modifier.padding(padding).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item {
-                Text(
-                    "One app, every calculation",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(16.dp)
-                )
-            }
+        LazyColumn(
+            Modifier.padding(padding).fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
             items(tools) { tool ->
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = Panel),
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
+                        .background(Panel, RoundedCornerShape(12.dp))
                         .clickable { onOpen(tool.key) }
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(tool.glyph, fontSize = 22.sp, color = Accent)
-                        Text(tool.title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text(tool.subtitle, color = Muted, fontSize = 13.sp)
-                    }
+                    Text(tool.glyph, color = Accent, fontSize = 18.sp, modifier = Modifier.width(32.dp))
+                    Text(tool.title, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
     }
 }
 
-private data class Tool(val key: NavKey, val title: String, val subtitle: String, val glyph: String)
+private data class Tool(val key: NavKey, val title: String, val glyph: String)
 private val tools = listOf(
-    Tool(CalculatorKey, "Scientific calculator", "Functions, powers, factorials, history", "∑"),
-    Tool(ConverterKey, "Unit converter", "13 categories, 120+ units", "⇄"),
-    Tool(HistoryKey, "History", "Your saved calculations", "◷")
+    Tool(CalculatorKey, "Calculator", "∑"),
+    Tool(ConverterKey, "Unit converter", "⇄"),
+    Tool(HistoryKey, "History", "◷")
 )
 
 // ---------------------------------------------------------------------------
@@ -296,92 +289,141 @@ private fun CalculatorScreen(history: HistoryStore) {
         refresh()
     }
 
+    var showFunctions by rememberSaveable { mutableStateOf(false) }
+
     Scaffold(topBar = { TopAppBar(title = { Text("Calculator") }) }) { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()),
+            Modifier
+                .padding(padding)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
                 Modifier
-                    .widthIn(max = 560.dp)
+                    .widthIn(max = 420.dp)
                     .fillMaxWidth()
-                    .padding(12.dp)
-                    .background(Panel, RoundedCornerShape(16.dp))
                     .padding(16.dp)
-                    .onPreviewKeyEvent { event ->
-                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                        val key = when (event.key) {
-                            Key.Zero -> "0"; Key.One -> "1"; Key.Two -> "2"
-                            Key.Three -> "3"; Key.Four -> "4"; Key.Five -> "5"
-                            Key.Six -> "6"; Key.Seven -> "7"; Key.Eight -> "8"
-                            Key.Nine -> "9"; Key.Period -> "."
-                            Key.Plus -> "+"; Key.Minus -> "−"; Key.Multiply -> "×"
-                            Key.Slash -> "÷"; Key.Enter -> "="; Key.Backspace -> "⌫"
-                            Key.Escape -> "C"
-                            else -> null
-                        }
-                        if (key == null) false else {
-                            if (key == "=") evaluate() else appendToken(key)
-                            true
-                        }
-                    }
             ) {
-                Text(expression, color = Muted, fontSize = 15.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.End)
-                Text(
-                    preview, color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.End
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = {
-                        degrees = !degrees
-                        refresh()
-                    }, colors = ButtonDefaults.buttonColors(containerColor = BtnSci)) {
-                        Text(if (degrees) "DEG" else "RAD", color = Accent)
-                    }
-                    Text("  Trig mode • live preview", color = Muted, fontSize = 12.sp)
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { context.copy(preview) }) { Text("Copy", color = Accent) }
-                }
-            }
-
-            // Adaptive grid: columns grow with available width (phone -> tablet -> desktop)
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 64.dp),
-                modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().height(460.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                items(calcButtons) { label ->
-                    val sci = label in sciLabels
-                    Button(
-                        onClick = { if (label == "=") evaluate() else appendToken(label) },
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(Panel, RoundedCornerShape(12.dp))
+                        .padding(20.dp)
+                        .onPreviewKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            val key = when (event.key) {
+                                Key.Zero -> "0"; Key.One -> "1"; Key.Two -> "2"
+                                Key.Three -> "3"; Key.Four -> "4"; Key.Five -> "5"
+                                Key.Six -> "6"; Key.Seven -> "7"; Key.Eight -> "8"
+                                Key.Nine -> "9"; Key.Period -> "."
+                                Key.Plus -> "+"; Key.Minus -> "−"; Key.Multiply -> "×"
+                                Key.Slash -> "÷"; Key.Enter -> "="; Key.Backspace -> "⌫"
+                                Key.Escape -> "C"
+                                else -> null
+                            }
+                            if (key == null) false else {
+                                if (key == "=") evaluate() else appendToken(key)
+                                true
+                            }
+                        }
+                ) {
+                    Text(
+                        expression.ifEmpty { " " },
+                        color = Muted,
+                        fontSize = 14.sp,
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (sci) BtnSci else Btn,
-                            contentColor = if (sci) Accent else Color.White
-                        ),
-                        shape = RoundedCornerShape(10.dp)
-                    ) { Text(label, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+                        textAlign = TextAlign.End
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        preview,
+                        color = Color.White,
+                        fontSize = 40.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.End,
+                        maxLines = 1
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { degrees = !degrees; refresh() }) {
+                            Text(if (degrees) "DEG" else "RAD", color = Accent)
+                        }
+                        TextButton(onClick = { showFunctions = !showFunctions }) {
+                            Text(if (showFunctions) "Hide functions" else "Show functions", color = Accent)
+                        }
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = { context.copy(preview) }) {
+                            Text("Copy", color = Accent)
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                if (showFunctions) {
+                    functionRows.forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { label ->
+                                CalcKey(label, true, Modifier.weight(1f)) { appendToken(label) }
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                }
+
+                basicRows.forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { label ->
+                            CalcKey(label, label in operatorLabels, Modifier.weight(1f)) {
+                                if (label == "=") evaluate() else appendToken(label)
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    }
                 }
             }
         }
     }
 }
 
-private val calcButtons = listOf(
-    "sin", "cos", "tan", "ln", "log",
-    "√", "x²", "xʸ", "n!", "π",
-    "C", "⌫", "(", ")", "%",
-    "7", "8", "9", "÷", "±",
-    "4", "5", "6", "×", "1/x",
-    "1", "2", "3", "−", "Ans",
-    "0", ".", "e", "+", "="
+@Composable
+private fun CalcKey(
+    label: String,
+    accent: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier.height(56.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (accent) BtnSci else Btn,
+            contentColor = if (accent) Accent else Color.White
+        ),
+        shape = RoundedCornerShape(8.dp),
+        contentPadding = PaddingValues(4.dp)
+    ) {
+        Text(label, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+private val basicRows = listOf(
+    listOf("C", "⌫", "%", "÷"),
+    listOf("7", "8", "9", "×"),
+    listOf("4", "5", "6", "−"),
+    listOf("1", "2", "3", "+"),
+    listOf("±", "0", ".", "=")
 )
-private val sciLabels = setOf(
-    "sin", "cos", "tan", "ln", "log", "√", "x²", "xʸ", "n!", "π",
-    "C", "⌫", "(", ")", "%", "±", "1/x", "Ans", "e"
+
+private val functionRows = listOf(
+    listOf("sin", "cos", "tan", "ln", "log"),
+    listOf("√", "x²", "xʸ", "n!", "π"),
+    listOf("(", ")", "1/x", "Ans", "e")
 )
+
+private val operatorLabels = setOf("C", "⌫", "%", "÷", "×", "−", "+", "=")
 
 private fun Double.fmt(): String {
     if (isNaN()) return "Error"
@@ -629,8 +671,8 @@ private fun ConverterScreen() {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
-                Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(12.dp)
-                    .background(Panel, RoundedCornerShape(16.dp)).padding(16.dp)
+                Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(16.dp)
+                    .background(Panel, RoundedCornerShape(12.dp)).padding(20.dp)
             ) {
                 Picker("Category", category.name, categories.map { it.name }) { idx ->
                     categoryIndex = idx; fromIndex = 0; toIndex = 1.coerceAtMost(categories[idx].units.lastIndex)
@@ -651,7 +693,6 @@ private fun ConverterScreen() {
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("⇅  Swap units", color = Accent) }
                 Spacer(Modifier.height(8.dp))
-                Text("To", color = Muted, fontSize = 13.sp)
                 Text(result, color = Accent, fontSize = 30.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.End)
                 Spacer(Modifier.height(8.dp))
