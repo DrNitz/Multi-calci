@@ -425,7 +425,7 @@ private val functionRows = listOf(
 
 private val operatorLabels = setOf("C", "⌫", "%", "÷", "×", "−", "+", "=")
 
-private fun Double.fmt(): String {
+internal fun Double.fmt(): String {
     if (isNaN()) return "Error"
     if (isInfinite()) return if (this > 0) "∞" else "-∞"
     if (this == 0.0) return "0"
@@ -440,7 +440,7 @@ private fun Double.fmt(): String {
 }
 
 // Recursive-descent expression parser (same grammar as the original app)
-private class ExpressionParser(input: String, private val degrees: Boolean) {
+internal class ExpressionParser(input: String, private val degrees: Boolean) {
     private val s = input.replace("×", "*").replace("÷", "/").replace("−", "-")
         .replace("√", "sqrt").replace("π", "pi")
     private var i = 0
@@ -572,13 +572,13 @@ private class ExpressionParser(input: String, private val degrees: Boolean) {
 // ---------------------------------------------------------------------------
 // Converter
 // ---------------------------------------------------------------------------
-private data class UnitConv(val label: String, val toBase: (Double) -> Double, val fromBase: (Double) -> Double)
-private data class Category(val name: String, val units: List<UnitConv>)
+internal data class UnitConv(val label: String, val toBase: (Double) -> Double, val fromBase: (Double) -> Double)
+internal data class Category(val name: String, val units: List<UnitConv>)
 
 private fun lin(label: String, f: Double) = UnitConv(label, { it * f }, { it / f })
 private fun inv(label: String, f: Double) = UnitConv(label, { f / it }, { f / it })
 
-private val categories: List<Category> = listOf(
+internal val categories: List<Category> = listOf(
     Category("Length", listOf(
         lin("Millimeter (mm)", 0.001), lin("Centimeter (cm)", 0.01), lin("Meter (m)", 1.0),
         lin("Kilometer (km)", 1000.0), lin("Inch (in)", 0.0254), lin("Foot (ft)", 0.3048),
@@ -727,7 +727,7 @@ private fun Picker(label: String, selected: String, options: List<String>, onSel
 // ---------------------------------------------------------------------------
 // History
 // ---------------------------------------------------------------------------
-private class HistoryStore(private val context: Context) {
+internal class HistoryStore(private val context: Context) {
     val items = mutableStateListOf<String>()
 
     init {
