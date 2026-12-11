@@ -6,7 +6,7 @@
         android:supportsRtl="true"
         android:theme="@style/MultiCalciTheme">
         <activity
-            android:name=".NewMainActivity"
+            android:name=".MainActivity"
             android:exported="true"
             android:theme="@style/MultiCalciTheme"
             android:windowSoftInputMode="adjustResize">

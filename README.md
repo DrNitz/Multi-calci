@@ -4,8 +4,7 @@ A scientific calculator and unit converter for Android.
 
 ## Modules
 
-- `calci-compose/` — **modern version (Kotlin + Jetpack Compose + Navigation 3)**, package `com.drnitz.calci`. Adaptive by design: NavigationSuiteScaffold switches between bottom bar and navigation rail, Navigation 3 `ListDetailSceneStrategy` gives list-detail panes on tablets/desktops, adaptive button grids, and state saved across configuration changes.
-- `AndroidManifest.xml`, `app.properties`, `java/` — the original lightweight plain-Java version built with Buddy's on-phone toolchain (package `com.drnitz.multicalci`).
+- `calci-compose/` — **the app (Kotlin + Jetpack Compose + Navigation 3)**, package `com.drnitz.calci`. Adaptive by design: NavigationSuiteScaffold switches between bottom bar and navigation rail, Navigation 3 `ListDetailSceneStrategy` gives list-detail panes on tablets/desktops, adaptive button grids, and state saved across configuration changes.
 
 ## Features
 
@@ -37,12 +36,6 @@ Produces `app/build/outputs/apk/debug/app-debug.apk`.
 ### GitHub Actions
 
 `.github/workflows/build-apk.yml` builds the same debug APK on every push to `main`, on pull requests, and on demand via **Run workflow**. The finished APK is attached to the workflow run as the `multi-calci-debug` artifact. Download it from the Actions tab; no local Android SDK or Gradle install is needed.
-
-The plain-Java version is built with Buddy's Android skill:
-
-```sh
-bash ~/.buddy/work/.claude/skills/android-app/build-apk.sh .
-```
 
 ## License
 
