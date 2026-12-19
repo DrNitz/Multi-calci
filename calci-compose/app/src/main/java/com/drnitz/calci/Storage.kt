@@ -20,12 +20,14 @@ internal fun saveDarkTheme(context: Context, dark: Boolean) {
     prefs(context).edit().putBoolean(KEY_DARK, dark).apply()
 }
 
-internal class HistoryStore(private val context: Context) {
+internal class HistoryStore(private val context: Context?) {
     val items = mutableStateListOf<String>()
 
     init {
-        prefs(context).getString(KEY_HISTORY, "").orEmpty()
-            .lines().filter { it.isNotBlank() }.forEach { items.add(it) }
+        if (context != null) {
+            prefs(context).getString(KEY_HISTORY, "").orEmpty()
+                .lines().filter { it.isNotBlank() }.forEach { items.add(it) }
+        }
     }
 
     fun add(line: String) {
@@ -40,6 +42,7 @@ internal class HistoryStore(private val context: Context) {
     }
 
     private fun persist() {
+        val context = context ?: return
         prefs(context).edit().putString(KEY_HISTORY, items.joinToString("\n")).apply()
     }
 }

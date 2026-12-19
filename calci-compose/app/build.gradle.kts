@@ -2,11 +2,13 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
+    id("com.android.compose.screenshot")
 }
 
 android {
     namespace = "com.drnitz.calci"
     compileSdk = 37
+    experimentalProperties["android.experimental.enableScreenshotTest"] = true
 
     defaultConfig {
         applicationId = "com.drnitz.calci"
@@ -49,12 +51,6 @@ dependencies {
     implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.compose.foundation:foundation")
 
-    // Adaptive multi-pane via Navigation 3 SceneStrategies
-    implementation("androidx.compose.material3.adaptive:adaptive:1.3.0")
-    implementation("androidx.compose.material3.adaptive:adaptive-layout:1.3.0")
-    implementation("androidx.compose.material3.adaptive:adaptive-navigation:1.3.0")
-    implementation("androidx.compose.material3.adaptive:adaptive-navigation3:1.3.0")
-
     // Navigation 3
     implementation("androidx.navigation3:navigation3-runtime:1.1.2")
     implementation("androidx.navigation3:navigation3-ui:1.1.2")
@@ -63,4 +59,10 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-core:1.7.3")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
+
+    // Preview screenshot rendering in CI; golden references stay uncommitted
+    // until the owner approves them.
+    screenshotTestImplementation(composeBom)
+    screenshotTestImplementation("androidx.compose.ui:ui-tooling")
+    screenshotTestImplementation("com.android.tools.screenshot:screenshot-validation-api:0.0.1-alpha16")
 }

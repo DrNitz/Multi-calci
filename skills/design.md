@@ -82,17 +82,32 @@ tabular digits rather than a downloaded face.
 
 ## Layout rules
 
-- Compact (under 600dp wide): bottom navigation, one column, the scientific
-  keys behind More, the readout above the keys.
-- Medium and up (600dp and wider): navigation rail. The calculator becomes one
-  block centred on the body with the readout in a left column and the keys in a
-  right column, so the reading side and the working side each have their own
-  space instead of the readout floating above a tall empty field. The converter
-  puts From and To side by side with Swap between them.
-- A long result steps down to 30sp or 22sp so it stays whole on one line; at
-  36sp a twenty two digit number is wider than the reading column.
+- Breakpoints use the content area each screen is given, after navigation
+  takes its space, never the display width.
+- Compact calculator: one column, the scientific keys behind More, the readout
+  above the keys. When the content height is too short for the readout plus
+  44dp keys, the column scrolls rather than clipping the keypad. The keypad and
+  readout keep a left-to-right math layout in RTL locales.
+- Calculator split: at 620dp of content width and 360dp of content height it
+  becomes one block centred on the body with the readout in a left column and
+  the keys in a right column, so the reading side and the working side each
+  have their own space instead of the readout floating above a tall empty
+  field.
+- Converter split: at 720dp of content width From and To sit side by side with
+  Swap between them. Compact converter forms cap at 560dp.
 - Reading surfaces (fields, results, history) cap at 560dp and center; the
   screens that put two regions side by side cap at 760dp; the tool grid does
   not cap, because more columns scan faster for a catalog.
+- Readouts stay on one line and auto-size from 36sp down to 16sp, so long values
+  stay whole inside boxes that use a minimum height instead of a fixed height.
 - The numeric readout and the keypad keep their scale when the system font
-  grows; they are fixed-size instrument parts. Everything else scales.
+  grows (up to 1.3x); they are fixed-size instrument parts. Everything else
+  scales with the system setting.
+- The accent stays on the active destination, tool glyphs and the `=` key.
+  Actions, buttons, pickers, focus rings and text cursors use the text color;
+  disabled actions use muted text.
+- There is no permanent list/detail pane or SceneStrategy: the tool list is
+  eight items, so a pane would repeat content and take width from the keypad.
+  Adaptive dependencies that were not used for that role were removed.
+- Top app bars on scrolling screens (Tools, Converter, History, small tools)
+  slide away on scroll down and return on scroll up.

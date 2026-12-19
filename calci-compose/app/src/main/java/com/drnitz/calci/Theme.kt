@@ -3,6 +3,7 @@ package com.drnitz.calci
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -83,6 +84,14 @@ internal val LabelText = TextStyle(
     fontFeatureSettings = "tnum"
 )
 
+// The result stays on one line and steps down to fit the width it is given,
+// so a long value is whole instead of clipped or wrapped inside a fixed box.
+internal val ReadoutAutoSize = TextAutoSize.StepBased(
+    minFontSize = 16.sp,
+    maxFontSize = 36.sp,
+    stepSize = 2.sp
+)
+
 // Spacing: 4, 8, 12, 16, 24. One rhythm on purpose.
 internal val Gap = 8.dp
 internal val Gutter = 16.dp
@@ -94,11 +103,16 @@ internal val SurfaceRadius = 14.dp
 internal val Hairline = 1.dp
 internal val FocusRing = 2.dp
 
-// Sizes.
+// Sizes. Breakpoints are measured against the content area each screen gets
+// after the navigation suite has taken its space, never the display width.
 internal val ControlHeight = 64.dp
 internal val ReadingWidth = 560.dp
 internal val KeypadWidth = 760.dp
-internal const val WideLayoutDp = 600
+internal val WideCalcMinWidth = 620.dp
+internal val WideCalcMinHeight = 360.dp
+internal val TwoPaneMinWidth = 720.dp
+internal val MinKeyHeight = 44.dp
+internal val MaxKeyHeight = 80.dp
 internal val MaxInstrumentFontScale = 1.3f
 
 private fun calciScheme(p: CalciPalette, dark: Boolean): ColorScheme {
@@ -129,6 +143,7 @@ private fun calciScheme(p: CalciPalette, dark: Boolean): ColorScheme {
         surfaceContainerHighest = p.surface,
         surfaceBright = p.surface,
         surfaceDim = p.body,
+        surfaceTint = p.surface,
         inverseSurface = p.text,
         inverseOnSurface = p.body,
         outline = p.edge,
