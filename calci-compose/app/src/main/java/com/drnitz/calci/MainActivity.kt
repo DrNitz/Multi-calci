@@ -500,6 +500,7 @@ private fun CalciPicker(
 private fun CalculatorScreen(
     history: HistoryStore,
     demo: Boolean = false,
+    startExpanded: Boolean = false,
     onOpenUnits: () -> Unit = {},
     onOpenHistory: () -> Unit = {}
 ) {
@@ -508,7 +509,7 @@ private fun CalculatorScreen(
     var preview by rememberSaveable { mutableStateOf(if (demo) "50" else "0") }
     var degrees by rememberSaveable { mutableStateOf(true) }
     var justEvaluated by rememberSaveable { mutableStateOf(false) }
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    var expanded by rememberSaveable { mutableStateOf(startExpanded) }
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val focusRequester = remember { FocusRequester() }
@@ -557,6 +558,18 @@ private fun CalculatorScreen(
             return
         }
         if (justEvaluated) {
+            val prefix = when (token) {
+                "sin", "cos", "tan", "ln", "log" -> "$token("
+                "√" -> "√("
+                "1/x" -> "1/("
+                else -> null
+            }
+            if (prefix != null && preview != "Error" && preview.isNotBlank()) {
+                expression = "$prefix$preview)"
+                justEvaluated = false
+                refresh()
+                return
+            }
             val continues = token in setOf("+", "−", "×", "÷", "%", "!", "x²", "xʸ", "n!")
             expression = if (continues && preview != "Error" && preview.isNotBlank()) preview else ""
             justEvaluated = false
@@ -767,7 +780,10 @@ private fun WideCalculator(
     )
     val displayHeight = (maxHeight * 0.36f).coerceIn(200.dp, 320.dp)
 
-    Box(Modifier.fillMaxSize().padding(horizontal = Gutter), contentAlignment = Alignment.Center) {
+    Box(
+        Modifier.fillMaxSize().padding(Gutter),
+        contentAlignment = Alignment.Center
+    ) {
         Row(
             Modifier
                 .widthIn(max = 1248.dp)
@@ -775,20 +791,20 @@ private fun WideCalculator(
                 .fillMaxHeight(),
             horizontalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            Column(Modifier.weight(1f).fillMaxHeight()) {
+            Box(Modifier.weight(1f).fillMaxHeight()) {
                 CalculatorHeader(
                     degrees = degrees,
                     expanded = true,
                     canCopy = canCopy,
                     showSciToggle = false,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.align(Alignment.TopStart).fillMaxWidth(),
                     onToggleDegrees = onToggleDegrees,
                     onToggleSci = onToggleSci,
                     onCopy = onCopy
                 )
                 Column(
-                    Modifier.weight(1f).fillMaxWidth(),
-                    verticalArrangement = Arrangement.Center
+                    Modifier.align(Alignment.Center).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(Block)
                 ) {
                     Box(
                         Modifier
@@ -805,7 +821,6 @@ private fun WideCalculator(
                             modifier = Modifier.fillMaxSize()
                         )
                     }
-                    Spacer(Modifier.height(Block))
                     SciPad(
                         rows = SciWideRows,
                         keyHeight = SciKeyHeight,
@@ -813,7 +828,6 @@ private fun WideCalculator(
                         onKey = onKey
                     )
                 }
-                Spacer(Modifier.height(Gutter))
             }
             Column(
                 Modifier.width(keypadWidth).fillMaxHeight(),
@@ -870,7 +884,7 @@ private fun HeaderChip(
     val p = LocalCalci.current
     Box(
         modifier
-            .height(36.dp)
+            .height(MinKeyHeight)
             .clip(RoundedCornerShape(12.dp))
             .background(if (active) p.operator else Color.Transparent)
             .focusRing(12.dp)
@@ -1078,7 +1092,10 @@ private fun RecentPanel(
 ) {
     val p = LocalCalci.current
     Column(modifier) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().height(HeaderHeight),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text("Recent", style = LabelText, color = p.muted)
             Spacer(Modifier.weight(1f))
             ActionLabel("All", onClick = onOpenHistory)
@@ -1090,12 +1107,13 @@ private fun RecentPanel(
                 style = HintText,
                 color = p.muted
             )
+            Spacer(Modifier.weight(1f))
         } else {
-            Column(
-                Modifier.fillMaxWidth(),
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(Gap)
             ) {
-                history.items.take(5).forEach { line ->
+                items(history.items.take(5)) { line ->
                     val expression = line.substringBefore(" = ")
                     val result = line.substringAfter(" = ", "")
                     Column(
@@ -1127,7 +1145,7 @@ private fun RecentPanel(
                 }
             }
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(Gap))
         UnitConverterTile(onClick = onOpenUnits)
     }
 }
@@ -1344,7 +1362,7 @@ private fun CategoryChips(selectedIndex: Int, onSelect: (Int) -> Unit) {
             val selected = index == selectedIndex
             Box(
                 Modifier
-                    .height(40.dp)
+                    .height(MinKeyHeight)
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (selected) p.operator else p.key)
                     .focusRing(12.dp)
@@ -1588,15 +1606,20 @@ private fun ToolsScreen(dark: Boolean, onToggleTheme: () -> Unit, onOpen: (Strin
             )
         }
     ) { padding ->
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(168.dp),
-            contentPadding = PaddingValues(Gutter),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.padding(padding).fillMaxSize().background(p.body)
+        Box(
+            Modifier.padding(padding).fillMaxSize().background(p.body),
+            contentAlignment = Alignment.TopCenter
         ) {
-            gridItems(tools, key = { it.id }) { tool ->
-                ToolTile(tool) { onOpen(tool.id) }
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(150.dp),
+                contentPadding = PaddingValues(Gutter),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.widthIn(max = 760.dp).fillMaxSize()
+            ) {
+                gridItems(tools, key = { it.id }) { tool ->
+                    ToolTile(tool) { onOpen(tool.id) }
+                }
             }
         }
     }
@@ -1747,9 +1770,9 @@ private fun toolResult(
     if (id == "average") {
         if (first.isBlank()) return "Enter numbers"
         val tokens = first.split(",").map { it.trim() }
-        if (tokens.any { it.isEmpty() }) return "Use numbers separated by commas"
+        if (tokens.any { it.isEmpty() }) return "Separate with commas"
         val values = tokens.map {
-            it.toFiniteDoubleOrNull() ?: return "Use numbers separated by commas"
+            it.toFiniteDoubleOrNull() ?: return "Separate with commas"
         }
         return (values.sum() / values.size).fmt()
     }
@@ -1861,7 +1884,7 @@ annotation class FormFactorPreviews
 fun CalciScreenPreview(screen: String, dark: Boolean = true) {
     val history = remember {
         HistoryStore(null).apply {
-            if (screen == "history" || screen == "calculator") {
+            if (screen == "history" || screen == "calculator" || screen == "calculator-fx") {
                 add("12 × 4 = 48")
                 add("sin(30) = 0.5")
                 add("2 + 2 = 4")
@@ -1871,6 +1894,7 @@ fun CalciScreenPreview(screen: String, dark: Boolean = true) {
     CalciTheme(dark = dark) {
         when (screen) {
             "calculator" -> CalculatorScreen(history = history, demo = true)
+            "calculator-fx" -> CalculatorScreen(history = history, demo = true, startExpanded = true)
             "converter" -> ConverterScreen()
             "history" -> HistoryScreen(history = history)
             "percentage" -> ToolScreen(id = "percentage", onBack = {})

@@ -26,6 +26,13 @@ fun CalculatorScreenshotTest() {
 }
 
 @PreviewTest
+@Preview(name = "Phone fx", device = Devices.PHONE, showBackground = true)
+@Composable
+fun CalculatorFxScreenshotTest() {
+    CalciScreenPreview("calculator-fx", dark = true)
+}
+
+@PreviewTest
 @Preview(name = "Phone", device = Devices.PHONE, showBackground = true)
 @Preview(name = "Foldable", device = Devices.FOLDABLE, showBackground = true)
 @Preview(name = "Tablet", device = Devices.TABLET, showBackground = true)

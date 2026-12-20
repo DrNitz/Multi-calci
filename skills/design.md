@@ -92,6 +92,10 @@ tabular digits rather than a downloaded face.
 
 - Keys 20dp radius, fields and list cards 16dp, tool tiles 20dp, chips 12dp.
 - No outlines on keys or fields. A filled pad on the body is the control.
+- Header chips, category chips, fields, buttons, keys and tiles are at least
+  44dp tall; the wide header row is 44dp and its chips fill it. The recent
+  panel's list scrolls inside its weight so the converter tile stays pinned
+  on short windows.
 - Spacing: 4, 8, 12, 16, 24. Keys sit 10dp apart so the grid reads as one pad.
 - Keys are at least 44dp and at most 96dp tall. On a phone they are square
   (the width divided by four); on a wide screen they are clamped near square.
@@ -125,8 +129,9 @@ tabular digits rather than a downloaded face.
   from unit, swap, result card and to unit. From and To sit side by side at
   720dp with the swap button between them; compact forms cap at 560dp.
 - Reading surfaces (forms, history, small tools) cap at 560dp and centre. The
-  converter split caps at 760dp. The tool grid does not cap, because more
-  columns scan faster for a catalogue.
+  converter split caps at 760dp. The tool grid caps at 760dp with cells at least
+  150dp wide: two columns on a phone, four on a foldable or larger, so the eight
+  tools read as two tidy rows instead of a 7+1 wrap or one long desktop strip.
 - Readouts stay on one line and auto-size, so long values stay whole.
 - A physical keyboard works on the calculator: digits, `. + - * / ^ % ( )`,
   Enter to evaluate, Backspace to delete and Escape to clear. The screen keeps
