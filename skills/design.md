@@ -13,9 +13,9 @@ rejecting the outlined "quiet instrument" keypad as a grid of identical boxes.
 
 ## Product
 
-The calculator is the app. Unit conversion, history and five small math tools
-sit around it. Used in short bursts, often with one hand, sometimes on a
-desktop with a hardware keyboard.
+The calculator is the app. Unit conversion and history sit around it, with the
+Tools tab cleared for new features. Used in short bursts, often with one hand,
+sometimes on a desktop with a hardware keyboard.
 
 ## Character
 
@@ -59,8 +59,8 @@ One warm neutral ramp plus one apricot signal, per theme.
 | accentText | `#F2B45C` | `#9A5E00` | accent as text, 10.73:1 / 4.64:1 |
 
 The accent marks what does the work: the four operators, the equals key, the
-active scientific toggle, focus rings, tool glyphs and a primary action such as
-Generate. It never fills a whole bar or a whole screen.
+active scientific toggle and focus rings. It never fills a whole bar or a whole
+screen.
 
 Contrast was measured with the WCAG 2.x formula (antislop-human
 `contrast-check.py`); the pairs above are the full set in use. Every label
@@ -83,19 +83,19 @@ tabular digits rather than a downloaded face.
 | operator | 26sp | medium, `tnum` | operators and equals |
 | function | 17sp | medium, `tnum` | AC, Del, %, parenthesis |
 | science | 15sp | medium, `tnum` | sin, cos, √, π and the rest |
-| title | 22sp | semibold | screen titles and tile glyphs |
-| body | 16sp | regular | tool names, field values, history |
+| title | 22sp | semibold | screen titles and unit symbols |
+| body | 16sp | regular | field values, history |
 | label | 13sp | medium, `tnum` | field labels, chips, nav labels |
 | hint | 14sp | regular | recent results and supporting lines |
 
 ## Shape and spacing
 
-- Keys 20dp radius, fields and list cards 16dp, tool tiles 20dp, chips 12dp.
+- Keys 20dp radius, fields and list cards 16dp, chips 12dp.
 - No outlines on keys or fields. A filled pad on the body is the control.
-- Header chips, category chips, fields, buttons, keys and tiles are at least
-  44dp tall; the wide header row is 44dp and its chips fill it. The recent
-  panel's list scrolls inside its weight so the converter tile stays pinned
-  on short windows.
+- Header chips, category chips, fields and keys are at least 44dp tall; the
+  wide header row is 44dp and its chips fill it. The recent panel's list
+  scrolls inside its weight so the converter tile stays pinned on short
+  windows.
 - Spacing: 4, 8, 12, 16, 24. Keys sit 10dp apart so the grid reads as one pad.
 - Keys are at least 44dp and at most 96dp tall. On a phone they are square
   (the width divided by four); on a wide screen they are clamped near square.
@@ -128,10 +128,10 @@ tabular digits rather than a downloaded face.
 - Converter: a horizontally scrolling row of 13 category chips, then value,
   from unit, swap, result card and to unit. From and To sit side by side at
   720dp with the swap button between them; compact forms cap at 560dp.
-- Reading surfaces (forms, history, small tools) cap at 560dp and centre. The
-  converter split caps at 760dp. The tool grid caps at 760dp with cells at least
-  150dp wide: two columns on a phone, four on a foldable or larger, so the eight
-  tools read as two tidy rows instead of a 7+1 wrap or one long desktop strip.
+- Reading surfaces (forms, history) cap at 560dp and centre. The converter
+  split caps at 760dp. The Tools tab holds no feature tiles for now; it keeps
+  the light/dark toggle and a placeholder for the next feature, so Calculator,
+  Units and History are not repeated outside the main navigation.
 - Readouts stay on one line and auto-size, so long values stay whole.
 - A physical keyboard works on the calculator: digits, `. + - * / ^ % ( )`,
   Enter to evaluate, Backspace to delete and Escape to clear. The screen keeps

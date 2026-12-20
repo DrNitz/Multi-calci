@@ -4,11 +4,11 @@ A scientific calculator and unit converter for Android.
 
 ## Modules
 
-- `calci-compose/`: **the app (Kotlin + Jetpack Compose + Navigation 3)**, package `com.drnitz.calci`. Calculator first: the app opens on a full-screen keypad with no top app bar, and the display is the header. Adaptive by design: navigation switches between a bottom bar and a rail with window size, a tool grid grows columns with the width, and the calculator and converter measure their own content area. A calculator content area at least 720dp wide and 480dp tall splits into a display-and-functions column on the left and the keypad on the right; at 1080dp a Recent panel joins with the last five results and a converter shortcut. Shorter or narrower areas keep one column, shrink the keys to fit and scroll only when 44dp keys and a 96dp readout no longer fit. The converter puts From and To side by side at 720dp of content width and caps compact forms at 560dp. Screen state survives configuration changes.
+- `calci-compose/`: **the app (Kotlin + Jetpack Compose + Navigation 3)**, package `com.drnitz.calci`. Calculator first: the app opens on a full-screen keypad with no top app bar, and the display is the header. Adaptive by design: navigation switches between a bottom bar and a rail with window size, and the calculator and converter measure their own content area. A calculator content area at least 720dp wide and 480dp tall splits into a display-and-functions column on the left and the keypad on the right; at 1080dp a Recent panel joins with the last five results and a converter shortcut. Shorter or narrower areas keep one column, shrink the keys to fit and scroll only when 44dp keys and a 96dp readout no longer fit. The converter puts From and To side by side at 720dp of content width and caps compact forms at 560dp. Screen state survives configuration changes.
 
 Source layout (`calci-compose/app/src/main/java/com/drnitz/calci/`):
 
-- `MainActivity.kt`: routes, app shell, tools, calculator, converter, history, small tools
+- `MainActivity.kt`: routes, app shell, calculator, converter, history and the Tools placeholder
 - `Theme.kt`: palette, type, spacing and radii for both themes
 - `CalcEngine.kt`: expression parser and number formatting
 - `Units.kt`: unit converter data (13 categories, 114 units)
@@ -30,8 +30,11 @@ Source layout (`calci-compose/app/src/main/java/com/drnitz/calci/`):
 ### Unit converter (13 categories, 114 units)
 Length, Weight/Mass, Temperature, Area, Volume, Speed, Time, Data/Storage, Energy, Pressure, Angle, Frequency and Fuel Economy. Category chips, live conversion and swap units. At 720dp of content width the two sides sit next to each other with Swap between them; compact forms cap at 560dp.
 
-### Small tools
-Percentage, ratio, average, prime checker and number generator.
+### Tools
+The Tools tab is empty for now. It keeps the light/dark theme toggle and a
+placeholder for the next feature; the old shortcuts to Calculator, Units and
+History and the small tools (percentage, ratio, average, prime checker and
+number generator) have been removed.
 
 ### Design
 A warm graphite desk: soft filled key pads, a 72sp tabular readout, and one
