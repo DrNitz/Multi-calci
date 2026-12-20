@@ -13,8 +13,9 @@ rejecting the outlined "quiet instrument" keypad as a grid of identical boxes.
 
 ## Product
 
-The calculator is the app. Unit conversion and history sit around it, with the
-Tools tab cleared for new features. Used in short bursts, often with one hand,
+The calculator is the app. Unit conversion lives in a top drawer and history
+opens as a sheet over the calculator. The bottom bar and Tools tab are gone so
+the keypad gets the full height. Used in short bursts, often with one hand,
 sometimes on a desktop with a hardware keyboard.
 
 ## Character
@@ -45,7 +46,7 @@ One warm neutral ramp plus one apricot signal, per theme.
 | Token | Dark | Light | Reason |
 |---|---|---|---|
 | body | `#0B0B0D` | `#F2F0EA` | the desk, not pure black or pure white |
-| surface | `#16161A` | `#FFFFFF` | menus and app bars, one step above the body |
+| surface | `#16161A` | `#FFFFFF` | menus, drawers, sheets and app bars, one step above the body |
 | key | `#212126` | `#FFFFFF` | number and function keys |
 | keyPressed | `#2D2D34` | `#E7E2D8` | the held state of a neutral key |
 | operator | `#2A2118` | `#FBEBD3` | the four operator keys, apricot-tinted |
@@ -104,10 +105,14 @@ tabular digits rather than a downloaded face.
 
 ## Layout rules
 
-- The app opens on the calculator. Navigation is Calculator, Units, History,
-  Tools, in that order; the calculator is the root destination.
+- The app opens on the calculator. There is no bottom bar, rail or Tools tab:
+  navigation is a top-left menu button opening a modal drawer with Calculator,
+  Unit converter and the Dark theme switch. Future tools are added directly to
+  the drawer list; an empty Tools section is not shown.
 - The calculator has no top app bar. The display is the header, with a slim
-  44dp chip row for DEG/RAD, the scientific toggle and Copy.
+  44dp chip row for the menu, DEG/RAD, the scientific toggle, History and Copy.
+  History opens a bottom sheet on the calculator with each entry offering
+  Copy formula (the typed expression) and Copy answer (the result only).
 - Compact calculator (under 720dp wide or 480dp tall): one column of display,
   optional scientific strip, then the keypad. The keypad is four columns:
   `AC ( ) % ÷`, `7 8 9 ×`, `4 5 6 −`, `1 2 3 +`, `0 . Del =`. Parentheses are
@@ -128,15 +133,15 @@ tabular digits rather than a downloaded face.
 - Converter: a horizontally scrolling row of 13 category chips, then value,
   from unit, swap, result card and to unit. From and To sit side by side at
   720dp with the swap button between them; compact forms cap at 560dp.
-- Reading surfaces (forms, history) cap at 560dp and centre. The converter
-  split caps at 760dp. The Tools tab holds no feature tiles for now; it keeps
-  the light/dark toggle and a placeholder for the next feature, so Calculator,
-  Units and History are not repeated outside the main navigation.
+- Reading surfaces (forms) cap at 560dp and centre. The converter split caps
+  at 760dp; its top bar carries the same menu button. The history sheet fills
+  the width on compact screens and caps at 640dp on wide ones.
 - Readouts stay on one line and auto-size, so long values stay whole.
 - A physical keyboard works on the calculator: digits, `. + - * / ^ % ( )`,
-  Enter to evaluate, Backspace to delete and Escape to clear. The screen keeps
-  input focus on its root so typing works without clicking first.
-- There is no permanent list/detail pane or SceneStrategy. The Recent panel is
-  part of the calculator, not a navigation pane.
+  Enter to evaluate, Backspace to delete and Escape to close history or clear.
+  The screen keeps input focus on its root so typing works without clicking
+  first.
+- There is no permanent list/detail pane or SceneStrategy. The Recent panel and
+  the history sheet are parts of the calculator, not navigation panes.
 - Top app bars on the other scrolling screens slide away on scroll down and
   return on scroll up.

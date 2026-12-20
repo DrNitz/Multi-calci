@@ -3,8 +3,11 @@ package com.drnitz.calci
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.animateColorAsState
@@ -23,6 +26,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,22 +45,30 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.adaptive.navigationsuite.ExperimentalMaterial3AdaptiveNavigationSuiteApi
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -65,6 +77,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -107,15 +120,30 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
 // ---------------------------------------------------------------------------
 // Routes
 // ---------------------------------------------------------------------------
-@Serializable data object ToolsNav : NavKey
 @Serializable data object CalcNav : NavKey
 @Serializable data object UnitsNav : NavKey
-@Serializable data object HistoryNav : NavKey
+
+private data class DrawerDestination(
+    val id: String,
+    val label: String,
+    val glyph: String,
+    val route: NavKey
+)
+
+private val primaryDestinations = listOf(
+    DrawerDestination("calculator", "Calculator", "∑", CalcNav),
+    DrawerDestination("converter", "Unit converter", "⇄", UnitsNav)
+)
+
+// Future tools go here, directly in the drawer. No Tools tab, no placeholder
+// rows: an entry appears only when the tool it opens exists.
+private val toolDestinations = emptyList<DrawerDestination>()
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -181,23 +209,22 @@ private fun keyStyle(label: String): KeyStyle = when (label) {
 }
 
 // ---------------------------------------------------------------------------
-// App shell: adaptive navigation, calculator first
+// App shell: calculator first, navigation in a top drawer
 //
-// There is no permanent list/detail pane or Navigation 3 SceneStrategy. The
-// tool list holds 8 items, so a pane would spend a third of a tablet screen
-// repeating what the user learns in a day, and take that width away from the
-// keypad. In-screen splits in the calculator and converter use the content
-// constraints each screen is given. skills/design.md records that decision.
+// The bottom bar and rail are gone: the keypad is the content and needs the
+// height. A modal drawer keeps navigation one tap away without permanently
+// taking space from the calculator. There is no Tools tab; future tools are
+// added directly to the drawer list. skills/design.md records the decision.
 // ---------------------------------------------------------------------------
-@OptIn(ExperimentalMaterial3AdaptiveNavigationSuiteApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalciApp(dark: Boolean, onToggleTheme: () -> Unit) {
     val backStack = rememberNavBackStack(CalcNav)
     val context = LocalContext.current
     val history = remember(context) { HistoryStore(context) }
-
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
     val current = backStack.lastOrNull()
-    val selected: NavKey? = current
 
     fun showTopLevel(key: NavKey) {
         // Top-level taps reset to [CalcNav] plus the destination, so a tap
@@ -207,47 +234,186 @@ fun CalciApp(dark: Boolean, onToggleTheme: () -> Unit) {
         if (backStack.lastOrNull() != key) backStack.add(key)
     }
 
-    NavigationSuiteScaffold(
-        navigationSuiteItems = {
-            fun navItem(label: String, glyph: String, key: NavKey) {
-                item(
-                    icon = {
-                        Text(
-                            glyph,
-                            style = TitleText,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.clearAndSetSemantics {}
-                        )
-                    },
-                    label = { Text(label, style = LabelText) },
-                    selected = selected == key,
-                    onClick = { showTopLevel(key) }
-                )
-            }
-            navItem("Calculator", "∑", CalcNav)
-            navItem("Units", "⇄", UnitsNav)
-            navItem("History", "◷", HistoryNav)
-            navItem("Tools", "▦", ToolsNav)
-        }
-    ) {
-        NavDisplay(
-            backStack = backStack,
-            onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
-            entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator()),
-            entryProvider = entryProvider {
-                entry<CalcNav> {
-                    CalculatorScreen(
-                        history = history,
-                        onOpenUnits = { showTopLevel(UnitsNav) },
-                        onOpenHistory = { showTopLevel(HistoryNav) }
+    fun openDrawer() {
+        scope.launch { drawerState.open() }
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize().background(LocalCalci.current.body)) {
+        val drawerWidth = (maxWidth * 0.86f).coerceAtMost(320.dp)
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            gesturesEnabled = false,
+            drawerContent = {
+                ModalDrawerSheet(
+                    modifier = Modifier.width(drawerWidth),
+                    drawerContainerColor = LocalCalci.current.surface,
+                    drawerContentColor = LocalCalci.current.text
+                ) {
+                    CalciDrawer(
+                        selected = current,
+                        dark = dark,
+                        onToggleTheme = onToggleTheme,
+                        onNavigate = { key ->
+                            scope.launch {
+                                drawerState.close()
+                                showTopLevel(key)
+                            }
+                        }
                     )
                 }
-                entry<ToolsNav> {
-                    ToolsScreen(dark = dark, onToggleTheme = onToggleTheme)
-                }
-                entry<UnitsNav> { ConverterScreen() }
-                entry<HistoryNav> { HistoryScreen(history = history) }
             }
+        ) {
+            NavDisplay(
+                backStack = backStack,
+                onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+                entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator()),
+                entryProvider = entryProvider {
+                    entry<CalcNav> {
+                        CalculatorScreen(
+                            history = history,
+                            onOpenMenu = ::openDrawer,
+                            onOpenUnits = { showTopLevel(UnitsNav) }
+                        )
+                    }
+                    entry<UnitsNav> {
+                        ConverterScreen(onOpenMenu = ::openDrawer)
+                    }
+                }
+            )
+        }
+        // Composed last so it takes precedence over NavDisplay's back handler
+        // while the drawer is open.
+        BackHandler(enabled = drawerState.isOpen) {
+            scope.launch { drawerState.close() }
+        }
+    }
+}
+
+@Composable
+private fun CalciDrawer(
+    selected: NavKey?,
+    dark: Boolean,
+    onToggleTheme: () -> Unit,
+    onNavigate: (NavKey) -> Unit
+) {
+    val p = LocalCalci.current
+    Column(Modifier.fillMaxSize()) {
+        Text(
+            "Multi-Calci",
+            style = TitleText,
+            color = p.text,
+            modifier = Modifier.padding(start = Gutter, end = Gutter, top = 24.dp, bottom = Gap)
+        )
+        LazyColumn(
+            Modifier.fillMaxWidth().weight(1f),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = Gap),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            items(
+                items = primaryDestinations,
+                key = { it.id },
+                contentType = { "destination" }
+            ) { destination ->
+                DrawerRow(
+                    glyph = destination.glyph,
+                    label = destination.label,
+                    selected = selected == destination.route,
+                    onClick = { onNavigate(destination.route) }
+                )
+            }
+            if (toolDestinations.isNotEmpty()) {
+                item(key = "tools-label", contentType = "section") {
+                    Text(
+                        "Tools",
+                        style = LabelText,
+                        color = p.muted,
+                        modifier = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp)
+                    )
+                }
+                items(
+                    items = toolDestinations,
+                    key = { it.id },
+                    contentType = { "tool" }
+                ) { destination ->
+                    DrawerRow(
+                        glyph = destination.glyph,
+                        label = destination.label,
+                        selected = selected == destination.route,
+                        onClick = { onNavigate(destination.route) }
+                    )
+                }
+            }
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+                .height(52.dp)
+                .clip(RoundedCornerShape(ControlRadius))
+                .background(p.key)
+                .focusRing(ControlRadius)
+                .toggleable(value = dark, role = Role.Switch) { onToggleTheme() }
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                if (dark) "☾" else "☀",
+                style = BodyText,
+                color = p.muted,
+                modifier = Modifier.width(32.dp).clearAndSetSemantics {}
+            )
+            Text(
+                "Dark theme",
+                style = BodyText,
+                color = p.text,
+                modifier = Modifier.weight(1f)
+            )
+            Switch(
+                checked = dark,
+                onCheckedChange = null,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = p.onAccent,
+                    checkedTrackColor = p.accent,
+                    uncheckedThumbColor = p.muted,
+                    uncheckedTrackColor = p.keyPressed
+                )
+            )
+        }
+        Spacer(Modifier.height(Gutter))
+    }
+}
+
+@Composable
+private fun DrawerRow(
+    glyph: String,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val p = LocalCalci.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .clip(RoundedCornerShape(ControlRadius))
+            .background(if (selected) p.key else Color.Transparent)
+            .focusRing(ControlRadius)
+            .selectable(selected = selected, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            glyph,
+            style = TitleText,
+            color = if (selected) p.accentText else p.muted,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.width(32.dp).clearAndSetSemantics {}
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            label,
+            style = BodyText,
+            color = if (selected) p.text else p.muted
         )
     }
 }
@@ -418,8 +584,8 @@ private fun CalculatorScreen(
     history: HistoryStore,
     demo: Boolean = false,
     startExpanded: Boolean = false,
-    onOpenUnits: () -> Unit = {},
-    onOpenHistory: () -> Unit = {}
+    onOpenMenu: () -> Unit = {},
+    onOpenUnits: () -> Unit = {}
 ) {
     val p = LocalCalci.current
     var expression by rememberSaveable { mutableStateOf(if (demo) "12 × 4 + 2" else "") }
@@ -427,6 +593,7 @@ private fun CalculatorScreen(
     var degrees by rememberSaveable { mutableStateOf(true) }
     var justEvaluated by rememberSaveable { mutableStateOf(false) }
     var expanded by rememberSaveable { mutableStateOf(startExpanded) }
+    var historyOpen by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val focusRequester = remember { FocusRequester() }
@@ -449,9 +616,10 @@ private fun CalculatorScreen(
         try {
             val value = ExpressionParser(expression, degrees).parse()
             if (value.isNaN() || value.isInfinite()) throw ArithmeticException("Undefined")
-            preview = value.fmt()
+            val formatted = value.fmt()
+            preview = formatted
             justEvaluated = true
-            history.add("$expression = ${value.fmt()}")
+            history.add(expression, formatted)
         } catch (_: Exception) {
             preview = "Error"
             justEvaluated = true
@@ -509,85 +677,96 @@ private fun CalculatorScreen(
         refresh()
     }
 
-    Scaffold(containerColor = p.body) { padding ->
-        BoxWithConstraints(
-            Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .background(p.body)
-                .focusRequester(focusRequester)
-                .onPreviewKeyEvent { event ->
-                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                    when (event.key) {
-                        Key.Enter -> { evaluate(); true }
-                        Key.Backspace -> { press("Del"); true }
-                        Key.Escape -> { press("AC"); true }
-                        else -> when (val ch = event.utf16CodePoint.toChar()) {
-                            in '0'..'9' -> { press(ch.toString()); true }
-                            '.', ',' -> { press("."); true }
-                            '+' -> { press("+"); true }
-                            '-' -> { press("−"); true }
-                            '*' -> { press("×"); true }
-                            '/' -> { press("÷"); true }
-                            '^' -> { press("xʸ"); true }
-                            '%' -> { press("%"); true }
-                            '(' -> { type("("); true }
-                            ')' -> { type(")"); true }
-                            '=' -> { evaluate(); true }
-                            else -> false
+    Box(Modifier.fillMaxSize()) {
+        Scaffold(containerColor = p.body) { padding ->
+            BoxWithConstraints(
+                Modifier
+                    .padding(padding)
+                    .fillMaxSize()
+                    .background(p.body)
+                    .focusRequester(focusRequester)
+                    .onPreviewKeyEvent { event ->
+                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        when (event.key) {
+                            Key.Enter -> { evaluate(); true }
+                            Key.Backspace -> { press("Del"); true }
+                            Key.Escape -> {
+                                if (historyOpen) historyOpen = false else press("AC")
+                                true
+                            }
+                            else -> when (val ch = event.utf16CodePoint.toChar()) {
+                                in '0'..'9' -> { press(ch.toString()); true }
+                                '.', ',' -> { press("."); true }
+                                '+' -> { press("+"); true }
+                                '-' -> { press("−"); true }
+                                '*' -> { press("×"); true }
+                                '/' -> { press("÷"); true }
+                                '^' -> { press("xʸ"); true }
+                                '%' -> { press("%"); true }
+                                '(' -> { type("("); true }
+                                ')' -> { type(")"); true }
+                                '=' -> { evaluate(); true }
+                                else -> false
+                            }
+                        }
+                    }
+                    .focusable()
+            ) {
+                LaunchedEffect(Unit) { focusRequester.requestFocus() }
+                val wide = maxWidth >= WideCalcMinWidth && maxHeight >= WideCalcMinHeight
+                val showRecent = wide && maxWidth >= HistoryPaneMinWidth
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    InstrumentScale {
+                        if (wide) {
+                            WideCalculator(
+                                expression = expression,
+                                preview = preview,
+                                evaluated = justEvaluated,
+                                degrees = degrees,
+                                canCopy = expression.isNotBlank() && preview != "Error",
+                                history = history,
+                                showRecent = showRecent,
+                                maxWidth = maxWidth,
+                                maxHeight = maxHeight,
+                                onKey = ::press,
+                                onToggleDegrees = { degrees = !degrees; refresh() },
+                                onToggleSci = { expanded = !expanded },
+                                onCopy = { context.copyText(preview, "Copied result") },
+                                onInsert = { value ->
+                                    if (value.toFiniteDoubleOrNull() != null) {
+                                        expression = value
+                                        justEvaluated = false
+                                        refresh()
+                                    }
+                                },
+                                onOpenMenu = onOpenMenu,
+                                onOpenUnits = onOpenUnits,
+                                onOpenHistory = { historyOpen = true }
+                            )
+                        } else {
+                            CompactCalculator(
+                                expression = expression,
+                                preview = preview,
+                                evaluated = justEvaluated,
+                                degrees = degrees,
+                                expanded = expanded,
+                                canCopy = expression.isNotBlank() && preview != "Error",
+                                maxWidth = maxWidth,
+                                maxHeight = maxHeight,
+                                onKey = ::press,
+                                onToggleDegrees = { degrees = !degrees; refresh() },
+                                onToggleSci = { expanded = !expanded },
+                                onCopy = { context.copyText(preview, "Copied result") },
+                                onOpenMenu = onOpenMenu,
+                                onOpenHistory = { historyOpen = true }
+                            )
                         }
                     }
                 }
-                .focusable()
-        ) {
-            LaunchedEffect(Unit) { focusRequester.requestFocus() }
-            val wide = maxWidth >= WideCalcMinWidth && maxHeight >= WideCalcMinHeight
-            val showRecent = wide && maxWidth >= HistoryPaneMinWidth
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                InstrumentScale {
-                    if (wide) {
-                        WideCalculator(
-                            expression = expression,
-                            preview = preview,
-                            evaluated = justEvaluated,
-                            degrees = degrees,
-                            canCopy = expression.isNotBlank() && preview != "Error",
-                            history = history,
-                            showRecent = showRecent,
-                            maxWidth = maxWidth,
-                            maxHeight = maxHeight,
-                            onKey = ::press,
-                            onToggleDegrees = { degrees = !degrees; refresh() },
-                            onToggleSci = { expanded = !expanded },
-                            onCopy = { context.copyText(preview) },
-                            onInsert = { value ->
-                                if (value.toFiniteDoubleOrNull() != null) {
-                                    expression = value
-                                    justEvaluated = false
-                                    refresh()
-                                }
-                            },
-                            onOpenUnits = onOpenUnits,
-                            onOpenHistory = onOpenHistory
-                        )
-                    } else {
-                        CompactCalculator(
-                            expression = expression,
-                            preview = preview,
-                            evaluated = justEvaluated,
-                            degrees = degrees,
-                            expanded = expanded,
-                            canCopy = expression.isNotBlank() && preview != "Error",
-                            maxWidth = maxWidth,
-                            maxHeight = maxHeight,
-                            onKey = ::press,
-                            onToggleDegrees = { degrees = !degrees; refresh() },
-                            onToggleSci = { expanded = !expanded },
-                            onCopy = { context.copyText(preview) }
-                        )
-                    }
-                }
             }
+        }
+        if (historyOpen) {
+            HistorySheet(history = history, onDismiss = { historyOpen = false })
         }
     }
 }
@@ -608,7 +787,9 @@ private fun CompactCalculator(
     onKey: (String) -> Unit,
     onToggleDegrees: () -> Unit,
     onToggleSci: () -> Unit,
-    onCopy: () -> Unit
+    onCopy: () -> Unit,
+    onOpenMenu: () -> Unit,
+    onOpenHistory: () -> Unit
 ) {
     val contentWidth = (maxWidth - Gutter * 2).coerceAtMost(KeypadMaxWidth)
     val squareKey = ((contentWidth - KeyGap * 3) / 4).coerceIn(MinKeyHeight, MaxKeyHeight)
@@ -638,7 +819,9 @@ private fun CompactCalculator(
             modifier = Modifier.width(contentWidth),
             onToggleDegrees = onToggleDegrees,
             onToggleSci = onToggleSci,
-            onCopy = onCopy
+            onCopy = onCopy,
+            onOpenMenu = onOpenMenu,
+            onOpenHistory = onOpenHistory
         )
         Box(
             Modifier
@@ -687,6 +870,7 @@ private fun WideCalculator(
     onToggleSci: () -> Unit,
     onCopy: () -> Unit,
     onInsert: (String) -> Unit,
+    onOpenMenu: () -> Unit,
     onOpenUnits: () -> Unit,
     onOpenHistory: () -> Unit
 ) {
@@ -717,7 +901,9 @@ private fun WideCalculator(
                     modifier = Modifier.align(Alignment.TopStart).fillMaxWidth(),
                     onToggleDegrees = onToggleDegrees,
                     onToggleSci = onToggleSci,
-                    onCopy = onCopy
+                    onCopy = onCopy,
+                    onOpenMenu = onOpenMenu,
+                    onOpenHistory = onOpenHistory
                 )
                 Column(
                     Modifier.align(Alignment.Center).fillMaxWidth(),
@@ -774,18 +960,32 @@ private fun CalculatorHeader(
     modifier: Modifier = Modifier,
     onToggleDegrees: () -> Unit,
     onToggleSci: () -> Unit,
-    onCopy: () -> Unit
+    onCopy: () -> Unit,
+    onOpenMenu: () -> Unit,
+    onOpenHistory: () -> Unit
 ) {
     Row(
         modifier.height(HeaderHeight),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        HeaderChip(
+            label = "☰",
+            contentDescription = "Open menu",
+            onClick = onOpenMenu
+        )
+        Spacer(Modifier.width(4.dp))
         HeaderChip(if (degrees) "DEG" else "RAD", onClick = onToggleDegrees)
         Spacer(Modifier.weight(1f))
         if (showSciToggle) {
             HeaderChip("fx", active = expanded, onClick = onToggleSci)
             Spacer(Modifier.width(4.dp))
         }
+        HeaderChip(
+            label = "◷",
+            contentDescription = "History",
+            onClick = onOpenHistory
+        )
+        Spacer(Modifier.width(4.dp))
         HeaderChip("Copy", enabled = canCopy, onClick = onCopy)
     }
 }
@@ -796,16 +996,25 @@ private fun HeaderChip(
     modifier: Modifier = Modifier,
     active: Boolean = false,
     enabled: Boolean = true,
+    contentDescription: String? = null,
     onClick: () -> Unit
 ) {
     val p = LocalCalci.current
     Box(
         modifier
+            .defaultMinSize(minWidth = MinKeyHeight)
             .height(MinKeyHeight)
             .clip(RoundedCornerShape(12.dp))
             .background(if (active) p.operator else Color.Transparent)
             .focusRing(12.dp)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .then(
+                if (contentDescription != null) {
+                    Modifier.semantics { this.contentDescription = contentDescription }
+                } else {
+                    Modifier
+                }
+            )
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -816,7 +1025,8 @@ private fun HeaderChip(
                 !enabled -> p.muted.copy(alpha = 0.45f)
                 active -> p.operatorText
                 else -> p.muted
-            }
+            },
+            modifier = if (contentDescription != null) Modifier.clearAndSetSemantics {} else Modifier
         )
     }
 }
@@ -1030,21 +1240,23 @@ private fun RecentPanel(
                 Modifier.weight(1f).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(Gap)
             ) {
-                items(history.items.take(5)) { line ->
-                    val expression = line.substringBefore(" = ")
-                    val result = line.substringAfter(" = ", "")
+                items(
+                    items = history.items.take(5),
+                    key = { it.id },
+                    contentType = { "recent" }
+                ) { entry ->
                     Column(
                         Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(ControlRadius))
                             .clickable(
-                                enabled = result.toFiniteDoubleOrNull() != null,
+                                enabled = entry.result.toFiniteDoubleOrNull() != null,
                                 role = Role.Button
-                            ) { onInsert(result) }
+                            ) { onInsert(entry.result) }
                             .padding(horizontal = 12.dp, vertical = 10.dp)
                     ) {
                         Text(
-                            expression,
+                            entry.expression,
                             style = HintText,
                             color = p.muted,
                             maxLines = 1,
@@ -1052,7 +1264,7 @@ private fun RecentPanel(
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            result,
+                            entry.result,
                             style = KeyText,
                             color = p.text,
                             maxLines = 1,
@@ -1106,9 +1318,13 @@ private fun String.dropToken(): String {
     return if (hit != null) dropLast(hit.length) else dropLast(1)
 }
 
-private fun Context.copyText(text: String) {
+private fun Context.copyText(text: String, confirmation: String? = null) {
     val manager = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     manager.setPrimaryClip(ClipData.newPlainText("Multi-Calci", text))
+    // Android 13+ shows its own clipboard confirmation; older versions need a toast.
+    if (confirmation != null && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+        Toast.makeText(this, confirmation, Toast.LENGTH_SHORT).show()
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1116,7 +1332,7 @@ private fun Context.copyText(text: String) {
 // ---------------------------------------------------------------------------
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ConverterScreen() {
+private fun ConverterScreen(onOpenMenu: () -> Unit = {}) {
     val p = LocalCalci.current
     var categoryIndex by rememberSaveable { mutableIntStateOf(0) }
     var valueText by rememberSaveable { mutableStateOf("1") }
@@ -1145,6 +1361,14 @@ private fun ConverterScreen() {
         topBar = {
             TopAppBar(
                 title = { ScreenTitle("Unit converter") },
+                navigationIcon = {
+                    HeaderChip(
+                        label = "☰",
+                        contentDescription = "Open menu",
+                        onClick = onOpenMenu,
+                        modifier = Modifier.padding(start = 4.dp)
+                    )
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = p.body,
                     scrolledContainerColor = p.body
@@ -1368,121 +1592,160 @@ private fun ResultCard(
 }
 
 // ---------------------------------------------------------------------------
-// History
+// History: an overlay on the calculator, with copy formula / copy answer
 // ---------------------------------------------------------------------------
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HistoryScreen(history: HistoryStore) {
+private fun HistorySheet(history: HistoryStore, onDismiss: () -> Unit) {
     val p = LocalCalci.current
-    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
-    Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = p.body,
-        topBar = {
-            TopAppBar(
-                title = { ScreenTitle("History") },
-                actions = {
-                    ActionLabel("Clear history", enabled = history.items.isNotEmpty()) {
-                        history.clear()
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = p.body,
-                    scrolledContainerColor = p.body
-                ),
-                scrollBehavior = scrollBehavior
-            )
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = p.surface,
+        contentColor = p.text
+    ) {
+        HistorySheetContent(history = history)
+    }
+}
+
+@Composable
+private fun HistorySheetContent(history: HistoryStore) {
+    val p = LocalCalci.current
+    val context = LocalContext.current
+    val entries = history.items
+    val listState = rememberLazyListState()
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Gutter)
+            .padding(top = 4.dp, bottom = Gutter)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().height(HeaderHeight),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("History", style = TitleText, color = p.text)
+            Spacer(Modifier.weight(1f))
+            ActionLabel("Clear all", enabled = entries.isNotEmpty()) { history.clear() }
         }
-    ) { padding ->
-        if (history.items.isEmpty()) {
-            Box(
-                Modifier.padding(padding).fillMaxSize().background(p.body),
-                contentAlignment = Alignment.Center
+        Spacer(Modifier.height(Gap))
+        if (entries.isEmpty()) {
+            Column(
+                Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Gap)
             ) {
-                Column(
-                    Modifier.widthIn(max = 480.dp).padding(Gutter),
-                    verticalArrangement = Arrangement.spacedBy(Gap)
-                ) {
-                    Text(
-                        "◷",
-                        style = ReadoutText,
-                        color = p.accentText,
-                        modifier = Modifier.clearAndSetSemantics {}
-                    )
-                    Text("Nothing calculated yet", style = BodyText, color = p.text)
-                    Text(
-                        "Evaluate something on the Calculator screen and it lands here, newest first.",
-                        style = HintText,
-                        color = p.muted
-                    )
-                }
+                Text(
+                    "◷",
+                    style = TitleText,
+                    color = p.accentText,
+                    modifier = Modifier.clearAndSetSemantics {}
+                )
+                Text("Nothing calculated yet", style = BodyText, color = p.text)
+                Text(
+                    "Evaluate an expression on the calculator and it lands here, newest first.",
+                    style = HintText,
+                    color = p.muted,
+                    textAlign = TextAlign.Center
+                )
             }
         } else {
             LazyColumn(
-                Modifier.padding(padding).fillMaxSize().background(p.body),
-                contentPadding = PaddingValues(vertical = Gutter),
-                horizontalAlignment = Alignment.CenterHorizontally
+                Modifier.fillMaxWidth().weight(1f, fill = false),
+                state = listState,
+                verticalArrangement = Arrangement.spacedBy(Gap),
+                contentPadding = PaddingValues(bottom = Gap)
             ) {
-                items(history.items) { line ->
-                    Column(
-                        Modifier
-                            .widthIn(max = 640.dp)
-                            .fillMaxWidth()
-                            .padding(horizontal = Gutter, vertical = 4.dp)
-                            .clip(RoundedCornerShape(ControlRadius))
-                            .background(p.key)
-                            .padding(16.dp)
-                    ) {
-                        Text(
-                            line.substringBefore(" = "),
-                            style = HintText,
-                            color = p.muted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            line.substringAfter(" = ", line),
-                            style = KeyText,
-                            color = p.text,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                items(
+                    items = entries,
+                    key = { it.id },
+                    contentType = { "history" }
+                ) { entry ->
+                    HistoryCard(
+                        entry = entry,
+                        onCopyFormula = {
+                            context.copyText(entry.expression, "Copied formula")
+                        },
+                        onCopyAnswer = {
+                            context.copyText(entry.result, "Copied answer")
+                        }
+                    )
                 }
             }
         }
     }
 }
 
-// ---------------------------------------------------------------------------
-// Tools: reserved for new features; only the theme toggle lives here for now
-// ---------------------------------------------------------------------------
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ToolsScreen(dark: Boolean, onToggleTheme: () -> Unit) {
+private fun HistoryCard(
+    entry: HistoryEntry,
+    onCopyFormula: () -> Unit,
+    onCopyAnswer: () -> Unit
+) {
     val p = LocalCalci.current
-    Scaffold(
-        containerColor = p.body,
-        topBar = {
-            TopAppBar(
-                title = { ScreenTitle("Multi-Calci") },
-                actions = {
-                    ActionLabel(if (dark) "Light mode" else "Dark mode") { onToggleTheme() }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = p.body,
-                    scrolledContainerColor = p.body
-                )
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(ControlRadius))
+            .background(p.key)
+            .padding(16.dp)
+    ) {
+        Text(
+            entry.expression,
+            style = HintText,
+            color = p.muted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            entry.result,
+            style = KeyText,
+            color = p.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(Gap)) {
+            CopyAction(
+                label = "Copy formula",
+                modifier = Modifier.weight(1f),
+                onClick = onCopyFormula
+            )
+            CopyAction(
+                label = "Copy answer",
+                modifier = Modifier.weight(1f),
+                onClick = onCopyAnswer
             )
         }
-    ) { padding ->
-        Box(
-            Modifier.padding(padding).fillMaxSize().background(p.body),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("New tools are on the way.", style = BodyText, color = p.muted)
-        }
+    }
+}
+
+@Composable
+private fun CopyAction(
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val p = LocalCalci.current
+    Box(
+        modifier
+            .height(MinKeyHeight)
+            .clip(RoundedCornerShape(12.dp))
+            .background(p.keyPressed)
+            .focusRing(12.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            label,
+            style = LabelText,
+            color = p.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -1502,12 +1765,12 @@ annotation class FormFactorPreviews
 // themed screen with its own saved-state holder and history store.
 @Composable
 fun CalciScreenPreview(screen: String, dark: Boolean = true) {
-    val history = remember {
+    val history = remember(screen) {
         HistoryStore(null).apply {
             if (screen == "history" || screen == "calculator" || screen == "calculator-fx") {
-                add("12 × 4 = 48")
-                add("sin(30) = 0.5")
-                add("2 + 2 = 4")
+                add("12 × 4", "48")
+                add("sin(30)", "0.5")
+                add("2 + 2", "4")
             }
         }
     }
@@ -1516,16 +1779,52 @@ fun CalciScreenPreview(screen: String, dark: Boolean = true) {
             "calculator" -> CalculatorScreen(history = history, demo = true)
             "calculator-fx" -> CalculatorScreen(history = history, demo = true, startExpanded = true)
             "converter" -> ConverterScreen()
-            "history" -> HistoryScreen(history = history)
-            else -> ToolsScreen(dark = dark, onToggleTheme = {})
+            "drawer" -> CalciDrawerPreview(dark = dark)
+            "history" -> CalciHistorySheetPreview(history = history)
+            "history-empty" -> CalciHistorySheetPreview(history = history)
+            else -> CalculatorScreen(history = history, demo = true)
         }
     }
 }
 
-@FormFactorPreviews
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ToolsPreview() {
-    CalciScreenPreview("tools", dark = true)
+private fun CalciDrawerPreview(dark: Boolean) {
+    val p = LocalCalci.current
+    Box(Modifier.fillMaxSize().background(p.body)) {
+        ModalDrawerSheet(
+            modifier = Modifier.width(320.dp).fillMaxHeight(),
+            drawerContainerColor = p.surface,
+            drawerContentColor = p.text
+        ) {
+            CalciDrawer(
+                selected = CalcNav,
+                dark = dark,
+                onToggleTheme = {},
+                onNavigate = {}
+            )
+        }
+    }
+}
+
+@Composable
+private fun CalciHistorySheetPreview(history: HistoryStore) {
+    val p = LocalCalci.current
+    Box(
+        Modifier.fillMaxSize().background(p.body),
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        Box(
+            Modifier
+                .widthIn(max = 640.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                .background(p.surface)
+                .padding(top = 12.dp)
+        ) {
+            HistorySheetContent(history = history)
+        }
+    }
 }
 
 @FormFactorPreviews
@@ -1542,6 +1841,18 @@ private fun ConverterPreview() {
 
 @FormFactorPreviews
 @Composable
+private fun DrawerPreview() {
+    CalciScreenPreview("drawer", dark = true)
+}
+
+@FormFactorPreviews
+@Composable
 private fun HistoryPreview() {
     CalciScreenPreview("history", dark = true)
+}
+
+@FormFactorPreviews
+@Composable
+private fun HistoryEmptyPreview() {
+    CalciScreenPreview("history-empty", dark = true)
 }

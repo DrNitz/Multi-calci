@@ -142,7 +142,7 @@ internal val SurfaceRadius = 20.dp
 internal val FocusRing = 2.dp
 
 // Sizes. Breakpoints are measured against the content area each screen gets
-// after the navigation suite has taken its space, never the display width.
+// after system insets and its own chrome, never the raw display width.
 internal val ControlHeight = 60.dp
 internal val HeaderHeight = 44.dp
 internal val KeypadMaxWidth = 480.dp

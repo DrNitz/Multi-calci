@@ -11,16 +11,6 @@ import com.android.tools.screenshot.PreviewTest
 @Preview(name = "Tablet", device = Devices.TABLET, showBackground = true)
 @Preview(name = "Desktop", device = Devices.DESKTOP, showBackground = true)
 @Composable
-fun ToolsScreenshotTest() {
-    CalciScreenPreview("tools", dark = true)
-}
-
-@PreviewTest
-@Preview(name = "Phone", device = Devices.PHONE, showBackground = true)
-@Preview(name = "Foldable", device = Devices.FOLDABLE, showBackground = true)
-@Preview(name = "Tablet", device = Devices.TABLET, showBackground = true)
-@Preview(name = "Desktop", device = Devices.DESKTOP, showBackground = true)
-@Composable
 fun CalculatorScreenshotTest() {
     CalciScreenPreview("calculator", dark = true)
 }
@@ -48,6 +38,23 @@ fun ConverterScreenshotTest() {
 @Preview(name = "Tablet", device = Devices.TABLET, showBackground = true)
 @Preview(name = "Desktop", device = Devices.DESKTOP, showBackground = true)
 @Composable
+fun DrawerScreenshotTest() {
+    CalciScreenPreview("drawer", dark = true)
+}
+
+@PreviewTest
+@Preview(name = "Phone", device = Devices.PHONE, showBackground = true)
+@Preview(name = "Foldable", device = Devices.FOLDABLE, showBackground = true)
+@Preview(name = "Tablet", device = Devices.TABLET, showBackground = true)
+@Preview(name = "Desktop", device = Devices.DESKTOP, showBackground = true)
+@Composable
 fun HistoryScreenshotTest() {
     CalciScreenPreview("history", dark = true)
+}
+
+@PreviewTest
+@Preview(name = "Phone", device = Devices.PHONE, showBackground = true)
+@Composable
+fun HistoryEmptyScreenshotTest() {
+    CalciScreenPreview("history-empty", dark = true)
 }

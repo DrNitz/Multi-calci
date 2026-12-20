@@ -1,7 +1,9 @@
 package com.drnitz.calci
 
 import android.content.Context
-import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 // ---------------------------------------------------------------------------
 // Persistence: the one place the app saves anything, in one preferences file.
@@ -9,6 +11,7 @@ import androidx.compose.runtime.mutableStateListOf
 private const val PREFS = "calci_prefs"
 private const val KEY_HISTORY = "history"
 private const val KEY_DARK = "dark"
+private const val HISTORY_FIELD = "\u001F"
 
 private fun prefs(context: Context) =
     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -20,29 +23,66 @@ internal fun saveDarkTheme(context: Context, dark: Boolean) {
     prefs(context).edit().putBoolean(KEY_DARK, dark).apply()
 }
 
+internal data class HistoryEntry(
+    val id: Long,
+    val expression: String,
+    val result: String
+)
+
 internal class HistoryStore(private val context: Context?) {
-    val items = mutableStateListOf<String>()
+    var items by mutableStateOf<List<HistoryEntry>>(emptyList())
+        private set
+
+    private var nextId = 1L
 
     init {
         if (context != null) {
+            var maxId = 0L
+            val entries = ArrayList<HistoryEntry>()
+            val legacy = ArrayList<Pair<String, String>>()
             prefs(context).getString(KEY_HISTORY, "").orEmpty()
-                .lines().filter { it.isNotBlank() }.forEach { items.add(it) }
+                .lines().filter { it.isNotBlank() }.forEach { line ->
+                    val parts = line.split(HISTORY_FIELD, limit = 3)
+                    val id = if (parts.size == 3) parts[0].toLongOrNull() else null
+                    if (id != null) {
+                        entries.add(HistoryEntry(id, parts[1], parts[2]))
+                        if (id > maxId) maxId = id
+                    } else {
+                        val at = line.indexOf(" = ")
+                        legacy.add(
+                            if (at >= 0) line.substring(0, at) to line.substring(at + 3)
+                            else line to ""
+                        )
+                    }
+                }
+            legacy.forEach { (expression, result) ->
+                entries.add(HistoryEntry(++maxId, expression, result))
+            }
+            items = entries.take(100)
+            nextId = maxId + 1
         }
     }
 
-    fun add(line: String) {
-        items.add(0, line)
-        while (items.size > 100) items.removeAt(items.lastIndex)
+    fun add(expression: String, result: String) {
+        val entry = HistoryEntry(nextId++, expression, result)
+        items = (listOf(entry) + items).take(100)
         persist()
     }
 
     fun clear() {
-        items.clear()
+        items = emptyList()
         persist()
     }
 
     private fun persist() {
         val context = context ?: return
-        prefs(context).edit().putString(KEY_HISTORY, items.joinToString("\n")).apply()
+        prefs(context).edit()
+            .putString(
+                KEY_HISTORY,
+                items.joinToString("\n") { entry ->
+                    "${entry.id}$HISTORY_FIELD${entry.expression}$HISTORY_FIELD${entry.result}"
+                }
+            )
+            .apply()
     }
 }
