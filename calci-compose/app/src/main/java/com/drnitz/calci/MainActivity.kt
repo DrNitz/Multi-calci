@@ -170,7 +170,7 @@ private val tools = listOf(
     Tool("percentage", "Percentage", "%", "Part of a number"),
     Tool("ratio", "Ratio", "∶", "Simplify two values"),
     Tool("average", "Average", "∼", "Mean of a list"),
-    Tool("prime", "Prime checker", "◇", "Test a whole number"),
+    Tool("prime", "Prime checker", "◇", "Is it prime?"),
     Tool("generator", "Number generator", "⁸", "Random in a range")
 )
 
