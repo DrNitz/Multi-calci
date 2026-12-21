@@ -200,9 +200,10 @@ private val SciCompactRows = listOf(
 )
 
 private val TabletSciRows = listOf(
-    listOf("√", "π", "xʸ", "n!"),
-    listOf("sin", "cos", "tan", "x²"),
-    listOf("1/x", "e", "ln", "log")
+    listOf("sin", "cos", "tan"),
+    listOf("ln", "log", "√"),
+    listOf("x²", "xʸ", "n!"),
+    listOf("π", "1/x", "e")
 )
 
 private enum class KeyStyle { Number, Function, Operator, Equals, Ghost }
@@ -874,7 +875,7 @@ private fun TabletCalculator(
     val historyWidth = (maxWidth * 0.27f).coerceIn(240.dp, 340.dp)
     val padGap = Gap * 2
     val contentWidth = maxWidth - historyWidth - Gutter * 2
-    val padWidth = (contentWidth - padGap) / 2
+    val padWidth = (contentWidth - padGap) * 4 / 7
     val heightForKeys = maxHeight - Gutter * 2 - HeaderHeight - MinDisplayHeight - Block - KeyGap * 4
     val keyHeight = minOf(
         ((padWidth - KeyGap * 3) / 4).coerceIn(MinKeyHeight, MaxKeyHeight),
@@ -928,12 +929,12 @@ private fun TabletCalculator(
                     rows = TabletSciRows,
                     keyHeight = keyHeight,
                     gap = KeyGap,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(3f),
                     onKey = onKey
                 )
                 Keypad(
                     keyHeight = keyHeight,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(4f),
                     onKey = onKey
                 )
             }

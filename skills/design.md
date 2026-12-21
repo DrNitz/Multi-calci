@@ -130,9 +130,10 @@ tabular digits rather than a downloaded face.
   the right. History is grouped by day (`MMMM d`, e.g. `October 2`), newest
   first, with each formula and result right-aligned; tapping a row reuses its
   answer and `Clear` empties the list. The right side puts the readout above
-  two keypad blocks: the scientific pad (three rows of four quiet keys:
-  `√ π xʸ n!`, `sin cos tan x²`, `1/x e ln log`) on the left and the standard
-  five-row keypad on the right. Both pads use the same key size and gaps.
+  two keypad blocks: the scientific pad (four rows of three quiet keys:
+  `sin cos tan`, `ln log √`, `x² xʸ n!`, `π 1/x e`) on the left and the standard
+  five-row keypad on the right. The 3:4 widths give both pads the same key size
+  and gaps, and the science rows line up with the first four keypad rows.
 - The `◷` header button still opens the full history sheet on any width, so
   Copy formula and Copy answer remain available on tablet too.
 - Keypad width caps at 480dp in one column; tablet keys are limited by the
