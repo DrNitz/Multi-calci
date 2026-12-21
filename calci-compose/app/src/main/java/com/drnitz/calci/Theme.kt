@@ -107,6 +107,7 @@ internal val SciKeyText = TextStyle(
     fontFeatureSettings = "tnum"
 )
 internal val BodyText = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Normal)
+internal val GlyphText = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Normal)
 internal val LabelText = TextStyle(
     fontSize = 13.sp,
     fontWeight = FontWeight.Medium,

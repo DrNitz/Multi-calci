@@ -20,12 +20,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -52,6 +55,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenu
@@ -99,6 +104,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -106,6 +112,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -114,6 +121,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -249,7 +257,7 @@ fun CalciApp(dark: Boolean, onToggleTheme: () -> Unit) {
         val drawerWidth = (maxWidth * 0.86f).coerceAtMost(320.dp)
         ModalNavigationDrawer(
             drawerState = drawerState,
-            gesturesEnabled = false,
+            gesturesEnabled = true,
             drawerContent = {
                 ModalDrawerSheet(
                     modifier = Modifier.width(drawerWidth),
@@ -1034,23 +1042,19 @@ private fun HistoryPaneRow(
             .padding(horizontal = 8.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.End
     ) {
-        Text(
-            entry.expression,
+        ScrollableLine(
+            text = entry.expression,
             style = HintText,
             color = p.muted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.End,
+            scrollToEnd = true,
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(2.dp))
-        Text(
-            entry.result,
+        ScrollableLine(
+            text = entry.result,
             style = KeyText,
             color = p.text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.End,
+            scrollToEnd = false,
             modifier = Modifier.fillMaxWidth()
         )
     }
@@ -1134,7 +1138,7 @@ private fun HeaderChip(
     ) {
         Text(
             label,
-            style = LabelText,
+            style = if (contentDescription != null) GlyphText else LabelText,
             color = when {
                 !enabled -> p.muted.copy(alpha = 0.45f)
                 active -> p.operatorText
@@ -1147,7 +1151,8 @@ private fun HeaderChip(
 
 // While typing, the expression is the main line and the live preview sits
 // beneath it. After =, the answer takes over and the formula moves above in
-// muted lettering.
+// muted lettering. Lines auto-size down to a readable floor, then scroll
+// horizontally instead of clipping when the input or answer gets longer.
 @Composable
 private fun Display(
     expression: String,
@@ -1157,7 +1162,8 @@ private fun Display(
     wide: Boolean = false
 ) {
     val p = LocalCalci.current
-    val autoSize = if (wide) ReadoutAutoSizeTablet else ReadoutAutoSize
+    val minFontSize = if (wide) 24f else 22f
+    val maxFontSize = if (wide) 80f else 72f
     Column(
         modifier.clearAndSetSemantics {
             contentDescription = when {
@@ -1170,49 +1176,128 @@ private fun Display(
         verticalArrangement = Arrangement.Bottom
     ) {
         if (evaluated) {
-            Text(
-                expression,
+            ScrollableLine(
+                text = expression,
                 style = ExpressionText,
                 color = p.muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.End,
+                scrollToEnd = true,
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(Gap))
-            Text(
-                result,
+            ReadoutLine(
+                text = result,
                 style = ReadoutText,
                 color = if (result == "Error") p.operatorText else p.text,
-                maxLines = 1,
-                softWrap = false,
-                autoSize = autoSize,
-                textAlign = TextAlign.End,
+                minFontSize = minFontSize,
+                maxFontSize = maxFontSize,
+                scrollToEnd = false,
                 modifier = Modifier.fillMaxWidth()
             )
         } else {
-            Text(
-                expression.ifBlank { "0" },
+            ReadoutLine(
+                text = expression.ifBlank { "0" },
                 style = ReadoutText,
                 color = p.text,
-                maxLines = 1,
-                softWrap = false,
-                autoSize = autoSize,
-                textAlign = TextAlign.End,
+                minFontSize = minFontSize,
+                maxFontSize = maxFontSize,
+                scrollToEnd = true,
                 modifier = Modifier.fillMaxWidth()
             )
             if (expression.isNotBlank()) {
                 Spacer(Modifier.height(Gap))
-                Text(
-                    "= $result",
+                ScrollableLine(
+                    text = "= $result",
                     style = ExpressionText,
                     color = p.muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.End,
+                    scrollToEnd = true,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun ReadoutLine(
+    text: String,
+    style: TextStyle,
+    color: Color,
+    minFontSize: Float,
+    maxFontSize: Float,
+    scrollToEnd: Boolean,
+    modifier: Modifier = Modifier
+) {
+    BoxWithConstraints(modifier) {
+        val viewportPx = constraints.maxWidth
+        val measurer = rememberTextMeasurer()
+        val density = LocalDensity.current
+        val chosenSize = remember(text, viewportPx, style, minFontSize, maxFontSize, density) {
+            fun fits(size: Float): Boolean = measurer.measure(
+                text = text,
+                style = style.copy(fontSize = size.sp),
+                maxLines = 1,
+                softWrap = false
+            ).size.width <= viewportPx
+            var size = maxFontSize
+            var fit: Float? = null
+            while (size > minFontSize) {
+                if (fits(size)) {
+                    fit = size
+                    break
+                }
+                size -= 4f
+            }
+            if (fit == null && fits(minFontSize)) fit = minFontSize
+            fit
+        }
+        if (chosenSize != null) {
+            Text(
+                text = text,
+                style = style.copy(fontSize = chosenSize.sp),
+                color = color,
+                maxLines = 1,
+                softWrap = false,
+                textAlign = TextAlign.End,
+                modifier = Modifier.fillMaxWidth()
+            )
+        } else {
+            ScrollableLine(
+                text = text,
+                style = style.copy(fontSize = minFontSize.sp),
+                color = color,
+                scrollToEnd = scrollToEnd,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+@Composable
+private fun ScrollableLine(
+    text: String,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+    scrollToEnd: Boolean = false
+) {
+    BoxWithConstraints(modifier) {
+        val viewport = maxWidth
+        val scroll = rememberScrollState()
+        if (scrollToEnd) {
+            LaunchedEffect(text, scroll.maxValue) {
+                if (scroll.maxValue > 0) scroll.scrollTo(scroll.maxValue)
+            }
+        }
+        Box(Modifier.fillMaxWidth().horizontalScroll(scroll)) {
+            Text(
+                text = text,
+                style = style,
+                color = color,
+                maxLines = 1,
+                softWrap = false,
+                textAlign = TextAlign.End,
+                modifier = Modifier.widthIn(min = viewport)
+            )
         }
     }
 }
@@ -1717,6 +1802,7 @@ private fun HistorySheetContent(history: HistoryStore) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HistoryCard(
     entry: HistoryEntry,
@@ -1727,37 +1813,33 @@ private fun HistoryCard(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(ControlRadius))
+            .clip(RoundedCornerShape(SurfaceRadius))
             .background(p.key)
             .padding(16.dp)
     ) {
-        Text(
-            entry.expression,
+        ScrollableLine(
+            text = entry.expression,
             style = HintText,
             color = p.muted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            scrollToEnd = true,
+            modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(2.dp))
-        Text(
-            entry.result,
+        ScrollableLine(
+            text = entry.result,
             style = KeyText,
             color = p.text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            scrollToEnd = false,
+            modifier = Modifier.fillMaxWidth()
         )
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(Gap)) {
-            CopyAction(
-                label = "Copy formula",
-                modifier = Modifier.weight(1f),
-                onClick = onCopyFormula
-            )
-            CopyAction(
-                label = "Copy answer",
-                modifier = Modifier.weight(1f),
-                onClick = onCopyAnswer
-            )
+        Spacer(Modifier.height(Gap))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Gap),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            CopyAction(label = "Copy formula", onClick = onCopyFormula)
+            CopyAction(label = "Copy answer", onClick = onCopyAnswer)
         }
     }
 }
@@ -1769,24 +1851,27 @@ private fun CopyAction(
     onClick: () -> Unit
 ) {
     val p = LocalCalci.current
-    Box(
-        modifier
-            .height(MinKeyHeight)
-            .clip(RoundedCornerShape(12.dp))
-            .background(p.keyPressed)
-            .focusRing(12.dp)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 10.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            label,
-            style = LabelText,
-            color = p.text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+    AssistChip(
+        onClick = onClick,
+        label = {
+            Text(label, style = LabelText, maxLines = 1)
+        },
+        leadingIcon = {
+            Text(
+                "⧉",
+                style = LabelText,
+                modifier = Modifier.clearAndSetSemantics {}
+            )
+        },
+        modifier = modifier,
+        shape = CircleShape,
+        border = null,
+        colors = AssistChipDefaults.assistChipColors(
+            containerColor = p.keyPressed,
+            labelColor = p.text,
+            leadingIconContentColor = p.accentText
         )
-    }
+    )
 }
 
 private fun String.toFiniteDoubleOrNull(): Double? =
