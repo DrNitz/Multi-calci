@@ -140,9 +140,12 @@ tabular digits rather than a downloaded face.
 - Keypad width caps at 480dp in one column; tablet keys are limited by the
   shared width of the two pads and the available height, between 44dp and
   96dp.
-- Converter: a horizontally scrolling row of 13 category chips, then value,
-  from unit, swap, result card and to unit. From and To sit side by side at
-  720dp with the swap button between them; compact forms cap at 560dp.
+- Converter: compact Material 3 `FilterChip` row (horizontally scrolling) for
+  the 13 categories, then a slim input card with value field and inline From
+  picker, a tonal Swap button, and a tinted result card with inline To picker.
+  At 720dp the input and result cards sit side by side with Swap between them;
+  compact forms cap at 560dp and the whole screen scrolls vertically. Long
+  input and result values scroll horizontally instead of clipping.
 - Reading surfaces (forms) cap at 560dp and centre. The converter split caps
   at 760dp; its top bar carries the same menu button. The history sheet fills
   the width on compact screens and caps at 640dp on wide ones.

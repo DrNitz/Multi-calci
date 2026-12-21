@@ -63,10 +63,14 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -474,120 +478,6 @@ private fun Modifier.focusRing(radius: Dp): Modifier {
             if (focused) Modifier.border(FocusRing, ring, RoundedCornerShape(radius))
             else Modifier
         )
-}
-
-@Composable
-private fun CalciField(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    hint: String = "",
-    numeric: Boolean = true,
-    textStyle: TextStyle = BodyText
-) {
-    val p = LocalCalci.current
-    Column(modifier) {
-        FieldLabel(label)
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = true,
-            textStyle = textStyle.copy(color = p.text),
-            cursorBrush = SolidColor(p.accent),
-            keyboardOptions = KeyboardOptions(
-                keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = ControlHeight)
-                .clip(RoundedCornerShape(ControlRadius))
-                .background(p.key)
-                .focusRing(ControlRadius)
-                .semantics { contentDescription = label }
-                .padding(horizontal = Gutter, vertical = 10.dp),
-            decorationBox = { inner ->
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
-                    if (value.isEmpty() && hint.isNotEmpty()) {
-                        Text(hint, style = textStyle, color = p.muted, maxLines = 1)
-                    }
-                    inner()
-                }
-            }
-        )
-    }
-}
-
-@Composable
-private fun FieldLabel(text: String) {
-    Text(
-        text,
-        style = LabelText,
-        color = LocalCalci.current.muted,
-        modifier = Modifier
-            .padding(start = 4.dp, bottom = 6.dp)
-            .clearAndSetSemantics {}
-    )
-}
-
-@Composable
-private fun CalciPicker(
-    label: String,
-    value: String,
-    options: List<String>,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val p = LocalCalci.current
-    var open by rememberSaveable { mutableStateOf(false) }
-    Column(modifier) {
-        FieldLabel(label)
-        Box {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = ControlHeight)
-                    .clip(RoundedCornerShape(ControlRadius))
-                    .background(p.key)
-                    .focusRing(ControlRadius)
-                    .semantics { contentDescription = "$label: $value" }
-                    .clickable(role = Role.DropdownList) { open = true }
-                    .padding(horizontal = Gutter, vertical = Gap),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    value,
-                    style = BodyText,
-                    color = p.text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    "Change",
-                    style = LabelText,
-                    color = p.muted,
-                    modifier = Modifier.clearAndSetSemantics {}
-                )
-            }
-            DropdownMenu(
-                expanded = open,
-                onDismissRequest = { open = false },
-                shape = RoundedCornerShape(ControlRadius),
-                containerColor = p.surface,
-                tonalElevation = 0.dp,
-                shadowElevation = 0.dp,
-                border = BorderStroke(1.dp, p.edge)
-            ) {
-                options.forEachIndexed { index, option ->
-                    DropdownMenuItem(
-                        text = { Text(option, style = BodyText, color = p.text) },
-                        onClick = { onSelect(index); open = false }
-                    )
-                }
-            }
-        }
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1471,6 +1361,7 @@ private fun ConverterScreen(onOpenMenu: () -> Unit = {}) {
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = p.body,
         topBar = {
             TopAppBar(
                 title = { ScreenTitle("Unit converter") },
@@ -1495,14 +1386,16 @@ private fun ConverterScreen(onOpenMenu: () -> Unit = {}) {
         ) {
             val wide = maxWidth >= TwoPaneMinWidth
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Column(
                     Modifier
                         .widthIn(max = if (wide) 760.dp else 560.dp)
                         .fillMaxWidth()
-                        .padding(Gutter)
+                        .padding(horizontal = Gutter, vertical = 12.dp)
                 ) {
                     CategoryChips(
                         selectedIndex = categoryIndex,
@@ -1512,88 +1405,60 @@ private fun ConverterScreen(onOpenMenu: () -> Unit = {}) {
                             toIndex = 1.coerceAtMost(categories[index].units.lastIndex)
                         }
                     )
-                    Spacer(Modifier.height(Block))
+                    Spacer(Modifier.height(12.dp))
 
+                    val units = category.units
                     if (wide) {
                         Row(
                             Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(Modifier.weight(1f)) {
-                                CalciField(
-                                    label = "Value",
-                                    value = valueText,
-                                    onValueChange = { valueText = it },
-                                    textStyle = KeyText,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                Spacer(Modifier.height(Gap))
-                                CalciPicker(
-                                    label = "From",
-                                    value = category.units[fromIndex].label,
-                                    options = category.units.map { it.label },
-                                    onSelect = { fromIndex = it },
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
+                            ConverterInputCard(
+                                value = valueText,
+                                onValueChange = { valueText = it },
+                                unit = units[fromIndex].label,
+                                options = units.map { it.label },
+                                onSelectUnit = { fromIndex = it },
+                                modifier = Modifier.weight(1f)
+                            )
                             SwapButton(
                                 onClick = { swap() },
                                 modifier = Modifier.padding(horizontal = 12.dp)
                             )
-                            Column(Modifier.weight(1f)) {
-                                ResultCard(
-                                    label = "Result",
-                                    value = result,
-                                    unit = category.units[toIndex].label,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                Spacer(Modifier.height(Gap))
-                                CalciPicker(
-                                    label = "To",
-                                    value = category.units[toIndex].label,
-                                    options = category.units.map { it.label },
-                                    onSelect = { toIndex = it },
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
+                            ConverterResultCard(
+                                result = result,
+                                unit = units[toIndex].label,
+                                options = units.map { it.label },
+                                onSelectUnit = { toIndex = it },
+                                wide = true,
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     } else {
-                        CalciField(
-                            label = "Value",
+                        ConverterInputCard(
                             value = valueText,
                             onValueChange = { valueText = it },
-                            textStyle = KeyText,
+                            unit = units[fromIndex].label,
+                            options = units.map { it.label },
+                            onSelectUnit = { fromIndex = it },
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Spacer(Modifier.height(Gap))
-                        CalciPicker(
-                            label = "From",
-                            value = category.units[fromIndex].label,
-                            options = category.units.map { it.label },
-                            onSelect = { fromIndex = it },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(Modifier.height(Gap))
                         SwapButton(
                             onClick = { swap() },
-                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                            modifier = Modifier
+                                .align(Alignment.CenterHorizontally)
+                                .padding(vertical = 8.dp)
                         )
-                        Spacer(Modifier.height(Gap))
-                        ResultCard(
-                            label = "Result",
-                            value = result,
-                            unit = category.units[toIndex].label,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(Modifier.height(Gap))
-                        CalciPicker(
-                            label = "To",
-                            value = category.units[toIndex].label,
-                            options = category.units.map { it.label },
-                            onSelect = { toIndex = it },
+                        ConverterResultCard(
+                            result = result,
+                            unit = units[toIndex].label,
+                            options = units.map { it.label },
+                            onSelectUnit = { toIndex = it },
+                            wide = false,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
+                    Spacer(Modifier.height(Gutter))
                 }
             }
         }
@@ -1614,21 +1479,80 @@ private fun CategoryChips(selectedIndex: Int, onSelect: (Int) -> Unit) {
     ) {
         itemsIndexed(categories) { index, category ->
             val selected = index == selectedIndex
-            Box(
-                Modifier
-                    .height(MinKeyHeight)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (selected) p.operator else p.key)
-                    .focusRing(12.dp)
-                    .clickable(role = Role.Tab) { onSelect(index) }
-                    .padding(horizontal = 14.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    category.name,
-                    style = LabelText,
-                    color = if (selected) p.operatorText else p.muted,
-                    maxLines = 1
+            FilterChip(
+                selected = selected,
+                onClick = { onSelect(index) },
+                label = {
+                    Text(
+                        category.name,
+                        style = LabelText,
+                        maxLines = 1
+                    )
+                },
+                shape = RoundedCornerShape(12.dp),
+                border = null,
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = p.key,
+                    labelColor = p.muted,
+                    selectedContainerColor = p.operator,
+                    selectedLabelColor = p.operatorText
+                )
+            )
+        }
+    }
+}
+
+@Composable
+private fun ConverterUnitPicker(
+    contentDescription: String,
+    value: String,
+    options: List<String>,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val p = LocalCalci.current
+    var open by rememberSaveable { mutableStateOf(false) }
+    Box(modifier) {
+        Row(
+            Modifier
+                .defaultMinSize(minHeight = MinKeyHeight)
+                .clip(RoundedCornerShape(10.dp))
+                .focusRing(10.dp)
+                .semantics { this.contentDescription = "$contentDescription: $value" }
+                .clickable(role = Role.DropdownList) { open = true }
+                .padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.End
+        ) {
+            Text(
+                value,
+                style = LabelText,
+                color = p.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                "▾",
+                style = LabelText,
+                color = p.muted,
+                modifier = Modifier.clearAndSetSemantics {}
+            )
+        }
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            shape = RoundedCornerShape(ControlRadius),
+            containerColor = p.surface,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
+            border = BorderStroke(1.dp, p.edge)
+        ) {
+            options.forEachIndexed { index, option ->
+                DropdownMenuItem(
+                    text = { Text(option, style = BodyText, color = p.text) },
+                    onClick = { onSelect(index); open = false }
                 )
             }
         }
@@ -1636,71 +1560,131 @@ private fun CategoryChips(selectedIndex: Int, onSelect: (Int) -> Unit) {
 }
 
 @Composable
-private fun SwapButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun ConverterInputCard(
+    value: String,
+    onValueChange: (String) -> Unit,
+    unit: String,
+    options: List<String>,
+    onSelectUnit: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val p = LocalCalci.current
-    Box(
-        modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .background(p.key)
-            .focusRing(24.dp)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = "Swap units" },
-        contentAlignment = Alignment.Center
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(SurfaceRadius),
+        color = p.surface,
+        border = BorderStroke(1.dp, p.edge.copy(alpha = 0.55f))
     ) {
-        Text(
-            "⇅",
-            style = OperatorKeyText,
-            color = p.operatorText,
-            modifier = Modifier.clearAndSetSemantics {}
-        )
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("From", style = LabelText, color = p.muted)
+                Spacer(Modifier.width(12.dp))
+                ConverterUnitPicker(
+                    contentDescription = "From unit",
+                    value = unit,
+                    options = options,
+                    onSelect = onSelectUnit,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = ConverterValueText.copy(color = p.text),
+                cursorBrush = SolidColor(p.accent),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .focusRing(12.dp)
+                    .semantics { contentDescription = "Value" },
+                decorationBox = { inner ->
+                    Box(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        if (value.isEmpty()) {
+                            Text("Enter value", style = ConverterValueText, color = p.muted)
+                        }
+                        inner()
+                    }
+                }
+            )
+        }
     }
 }
 
 @Composable
-private fun ResultCard(
-    label: String,
-    value: String,
-    unit: String?,
+private fun ConverterResultCard(
+    result: String,
+    unit: String,
+    options: List<String>,
+    onSelectUnit: (Int) -> Unit,
+    wide: Boolean,
     modifier: Modifier = Modifier
 ) {
     val p = LocalCalci.current
-    Column(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(SurfaceRadius))
-            .background(p.key)
-            .clearAndSetSemantics {
-                contentDescription = buildString {
-                    append("$label: $value")
-                    if (unit != null) append(" $unit")
-                }
-            }
-            .padding(horizontal = 20.dp, vertical = 16.dp)
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(SurfaceRadius),
+        color = p.operator,
+        border = BorderStroke(1.dp, p.accent.copy(alpha = 0.28f))
     ) {
-        Text(label, style = LabelText, color = p.muted)
-        Spacer(Modifier.height(6.dp))
-        InstrumentScale {
-            Text(
-                value,
-                style = ReadoutText,
-                color = if (value == "Error") p.operatorText else p.text,
-                maxLines = 1,
-                softWrap = false,
-                autoSize = ReadoutAutoSize,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-        if (unit != null) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Result", style = LabelText, color = p.operatorText)
+                Spacer(Modifier.width(12.dp))
+                ConverterUnitPicker(
+                    contentDescription = "To unit",
+                    value = unit,
+                    options = options,
+                    onSelect = onSelectUnit,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            SelectionContainer {
+                ReadoutLine(
+                    text = result,
+                    style = ReadoutText,
+                    color = if (result == "Error") p.operatorText else p.text,
+                    minFontSize = 20f,
+                    maxFontSize = if (wide) 56f else 44f,
+                    scrollToEnd = false,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
             Spacer(Modifier.height(4.dp))
-            Text(
-                unit,
-                style = HintText,
-                color = p.muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
         }
+    }
+}
+
+@Composable
+private fun SwapButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val p = LocalCalci.current
+    FilledTonalButton(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = MinKeyHeight),
+        shape = RoundedCornerShape(14.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = p.key,
+            contentColor = p.operatorText
+        )
+    ) {
+        Text(
+            "⇅",
+            style = TitleText,
+            modifier = Modifier.clearAndSetSemantics {}
+        )
+        Spacer(Modifier.width(6.dp))
+        Text("Swap", style = LabelText)
     }
 }
 

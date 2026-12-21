@@ -29,7 +29,7 @@ Source layout (`calci-compose/app/src/main/java/com/drnitz/calci/`):
 - Tablet layout: history pane on the left; display, scientific pad and standard keypad on the right
 
 ### Unit converter (13 categories, 114 units)
-Length, Weight/Mass, Temperature, Area, Volume, Speed, Time, Data/Storage, Energy, Pressure, Angle, Frequency and Fuel Economy. Category chips, live conversion and swap units. At 720dp of content width the two sides sit next to each other with Swap between them; compact forms cap at 560dp.
+Length, Weight/Mass, Temperature, Area, Volume, Speed, Time, Data/Storage, Energy, Pressure, Angle, Frequency and Fuel Economy. Compact Material 3 filter chips scroll horizontally across the categories; the value and result live in slim rounded cards with inline unit pickers and a tonal Swap button. At 720dp of content width the cards sit side by side with Swap between them; compact forms cap at 560dp and the whole screen scrolls, with long values scrolling horizontally.
 
 ### Navigation and theme
 There is no bottom bar, rail or Tools tab. The calculator header (and the
