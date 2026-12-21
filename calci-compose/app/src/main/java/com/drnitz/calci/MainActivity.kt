@@ -120,6 +120,11 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -194,9 +199,10 @@ private val SciCompactRows = listOf(
     listOf("x²", "n!", "1/x", "e")
 )
 
-private val SciWideRows = listOf(
-    listOf("sin", "cos", "tan", "ln", "log", "π"),
-    listOf("√", "x²", "xʸ", "n!", "1/x", "e")
+private val TabletSciRows = listOf(
+    listOf("√", "π", "xʸ", "n!"),
+    listOf("sin", "cos", "tan", "x²"),
+    listOf("1/x", "e", "ln", "log")
 )
 
 private enum class KeyStyle { Number, Function, Operator, Equals, Ghost }
@@ -271,8 +277,7 @@ fun CalciApp(dark: Boolean, onToggleTheme: () -> Unit) {
                     entry<CalcNav> {
                         CalculatorScreen(
                             history = history,
-                            onOpenMenu = ::openDrawer,
-                            onOpenUnits = { showTopLevel(UnitsNav) }
+                            onOpenMenu = ::openDrawer
                         )
                     }
                     entry<UnitsNav> {
@@ -584,14 +589,13 @@ private fun CalculatorScreen(
     history: HistoryStore,
     demo: Boolean = false,
     startExpanded: Boolean = false,
-    onOpenMenu: () -> Unit = {},
-    onOpenUnits: () -> Unit = {}
+    onOpenMenu: () -> Unit = {}
 ) {
     val p = LocalCalci.current
     var expression by rememberSaveable { mutableStateOf(if (demo) "12 × 4 + 2" else "") }
     var preview by rememberSaveable { mutableStateOf(if (demo) "50" else "0") }
     var degrees by rememberSaveable { mutableStateOf(true) }
-    var justEvaluated by rememberSaveable { mutableStateOf(false) }
+    var justEvaluated by rememberSaveable { mutableStateOf(demo) }
     var expanded by rememberSaveable { mutableStateOf(startExpanded) }
     var historyOpen by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
@@ -714,23 +718,20 @@ private fun CalculatorScreen(
             ) {
                 LaunchedEffect(Unit) { focusRequester.requestFocus() }
                 val wide = maxWidth >= WideCalcMinWidth && maxHeight >= WideCalcMinHeight
-                val showRecent = wide && maxWidth >= HistoryPaneMinWidth
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     InstrumentScale {
                         if (wide) {
-                            WideCalculator(
+                            TabletCalculator(
                                 expression = expression,
                                 preview = preview,
                                 evaluated = justEvaluated,
                                 degrees = degrees,
                                 canCopy = expression.isNotBlank() && preview != "Error",
                                 history = history,
-                                showRecent = showRecent,
                                 maxWidth = maxWidth,
                                 maxHeight = maxHeight,
                                 onKey = ::press,
                                 onToggleDegrees = { degrees = !degrees; refresh() },
-                                onToggleSci = { expanded = !expanded },
                                 onCopy = { context.copyText(preview, "Copied result") },
                                 onInsert = { value ->
                                     if (value.toFiniteDoubleOrNull() != null) {
@@ -740,7 +741,6 @@ private fun CalculatorScreen(
                                     }
                                 },
                                 onOpenMenu = onOpenMenu,
-                                onOpenUnits = onOpenUnits,
                                 onOpenHistory = { historyOpen = true }
                             )
                         } else {
@@ -855,101 +855,214 @@ private fun CompactCalculator(
 }
 
 @Composable
-private fun WideCalculator(
+private fun TabletCalculator(
     expression: String,
     preview: String,
     evaluated: Boolean,
     degrees: Boolean,
     canCopy: Boolean,
     history: HistoryStore,
-    showRecent: Boolean,
     maxWidth: Dp,
     maxHeight: Dp,
     onKey: (String) -> Unit,
     onToggleDegrees: () -> Unit,
-    onToggleSci: () -> Unit,
     onCopy: () -> Unit,
     onInsert: (String) -> Unit,
     onOpenMenu: () -> Unit,
-    onOpenUnits: () -> Unit,
     onOpenHistory: () -> Unit
 ) {
-    val keypadWidth = (maxWidth * 0.32f).coerceIn(300.dp, 380.dp)
+    val historyWidth = (maxWidth * 0.27f).coerceIn(240.dp, 340.dp)
+    val padGap = Gap * 2
+    val contentWidth = maxWidth - historyWidth - Gutter * 2
+    val padWidth = (contentWidth - padGap) / 2
+    val heightForKeys = maxHeight - Gutter * 2 - HeaderHeight - MinDisplayHeight - Block - KeyGap * 4
     val keyHeight = minOf(
-        ((keypadWidth - KeyGap * 3) / 4).coerceIn(MinKeyHeight, MaxKeyHeight),
-        ((maxHeight - Gutter * 2 - KeyGap * 4) / 5).coerceIn(MinKeyHeight, MaxKeyHeight)
+        ((padWidth - KeyGap * 3) / 4).coerceIn(MinKeyHeight, MaxKeyHeight),
+        (heightForKeys / 5).coerceIn(MinKeyHeight, MaxKeyHeight)
     )
-    val displayHeight = (maxHeight * 0.36f).coerceIn(200.dp, 320.dp)
 
-    Box(
-        Modifier.fillMaxSize().padding(Gutter),
-        contentAlignment = Alignment.Center
-    ) {
-        Row(
+    Row(Modifier.fillMaxSize()) {
+        HistoryPane(
+            history = history,
+            modifier = Modifier.width(historyWidth).fillMaxHeight(),
+            onInsert = onInsert
+        )
+        Column(
             Modifier
-                .widthIn(max = 1248.dp)
-                .fillMaxWidth()
-                .fillMaxHeight(),
-            horizontalArrangement = Arrangement.spacedBy(20.dp)
+                .weight(1f)
+                .fillMaxHeight()
+                .padding(horizontal = Gutter, vertical = Gutter)
         ) {
-            Box(Modifier.weight(1f).fillMaxHeight()) {
-                CalculatorHeader(
-                    degrees = degrees,
-                    expanded = true,
-                    canCopy = canCopy,
-                    showSciToggle = false,
-                    modifier = Modifier.align(Alignment.TopStart).fillMaxWidth(),
-                    onToggleDegrees = onToggleDegrees,
-                    onToggleSci = onToggleSci,
-                    onCopy = onCopy,
-                    onOpenMenu = onOpenMenu,
-                    onOpenHistory = onOpenHistory
-                )
-                Column(
-                    Modifier.align(Alignment.Center).fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(Block)
-                ) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(displayHeight)
-                            .padding(horizontal = 4.dp),
-                        contentAlignment = Alignment.BottomEnd
-                    ) {
-                        Display(
-                            expression = expression,
-                            result = preview,
-                            evaluated = evaluated,
-                            wide = true,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                    SciPad(
-                        rows = SciWideRows,
-                        keyHeight = SciKeyHeight,
-                        modifier = Modifier.fillMaxWidth(),
-                        onKey = onKey
-                    )
-                }
-            }
-            Column(
-                Modifier.width(keypadWidth).fillMaxHeight(),
-                verticalArrangement = Arrangement.Center
+            CalculatorHeader(
+                degrees = degrees,
+                expanded = true,
+                canCopy = canCopy,
+                showSciToggle = false,
+                modifier = Modifier.fillMaxWidth(),
+                onToggleDegrees = onToggleDegrees,
+                onToggleSci = {},
+                onCopy = onCopy,
+                onOpenMenu = onOpenMenu,
+                onOpenHistory = onOpenHistory
+            )
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(vertical = Gap),
+                contentAlignment = Alignment.BottomEnd
             ) {
-                Keypad(keyHeight = keyHeight, modifier = Modifier.fillMaxWidth(), onKey = onKey)
+                Display(
+                    expression = expression,
+                    result = preview,
+                    evaluated = evaluated,
+                    wide = true,
+                    modifier = Modifier.fillMaxSize()
+                )
             }
-            if (showRecent) {
-                RecentPanel(
-                    history = history,
-                    modifier = Modifier.width(280.dp).fillMaxHeight(),
-                    onInsert = onInsert,
-                    onOpenUnits = onOpenUnits,
-                    onOpenHistory = onOpenHistory
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(padGap)
+            ) {
+                SciPad(
+                    rows = TabletSciRows,
+                    keyHeight = keyHeight,
+                    gap = KeyGap,
+                    modifier = Modifier.weight(1f),
+                    onKey = onKey
+                )
+                Keypad(
+                    keyHeight = keyHeight,
+                    modifier = Modifier.weight(1f),
+                    onKey = onKey
                 )
             }
         }
     }
 }
+
+@Composable
+private fun HistoryPane(
+    history: HistoryStore,
+    modifier: Modifier = Modifier,
+    onInsert: (String) -> Unit
+) {
+    val p = LocalCalci.current
+    val entries = history.items
+    val groups = remember(entries) {
+        entries.groupBy { historyDateLabel(it.createdAt) }
+    }
+    Column(modifier.background(p.surface).padding(top = Gutter)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(HeaderHeight)
+                .padding(horizontal = Gutter),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("History", style = TitleText, color = p.text)
+            Spacer(Modifier.weight(1f))
+            HeaderChip(
+                label = "Clear",
+                enabled = entries.isNotEmpty(),
+                onClick = { history.clear() }
+            )
+        }
+        if (entries.isEmpty()) {
+            Box(
+                Modifier.fillMaxWidth().weight(1f).padding(horizontal = Gutter),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    "Results land here as you calculate.",
+                    style = HintText,
+                    color = p.muted,
+                    textAlign = TextAlign.Center
+                )
+            }
+        } else {
+            LazyColumn(
+                Modifier.fillMaxWidth().weight(1f),
+                contentPadding = PaddingValues(
+                    start = Gutter,
+                    end = Gutter,
+                    top = Gap,
+                    bottom = Gutter
+                ),
+                verticalArrangement = Arrangement.spacedBy(Gap)
+            ) {
+                groups.forEach { (date, dayEntries) ->
+                    item(key = "date-$date", contentType = "date") {
+                        Text(
+                            date,
+                            style = LabelText,
+                            color = p.muted,
+                            modifier = Modifier.padding(top = Gap, bottom = 2.dp)
+                        )
+                    }
+                    items(
+                        items = dayEntries,
+                        key = { it.id },
+                        contentType = { "pane-entry" }
+                    ) { entry ->
+                        HistoryPaneRow(entry = entry, onInsert = onInsert)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoryPaneRow(
+    entry: HistoryEntry,
+    onInsert: (String) -> Unit
+) {
+    val p = LocalCalci.current
+    val canInsert = entry.result.toFiniteDoubleOrNull() != null
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(ControlRadius))
+            .focusRing(ControlRadius)
+            .clickable(
+                enabled = canInsert,
+                role = Role.Button,
+                onClick = { onInsert(entry.result) }
+            )
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.End
+    ) {
+        Text(
+            entry.expression,
+            style = HintText,
+            color = p.muted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.End,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            entry.result,
+            style = KeyText,
+            color = p.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.End,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+private val HistoryDateFormat: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("MMMM d", Locale.US)
+
+private fun historyDateLabel(createdAt: Long): String =
+    if (createdAt <= 0L) "Earlier"
+    else HistoryDateFormat.format(
+        Instant.ofEpochMilli(createdAt).atZone(ZoneId.systemDefault()).toLocalDate()
+    )
 
 @Composable
 private fun CalculatorHeader(
@@ -1031,7 +1144,9 @@ private fun HeaderChip(
     }
 }
 
-// The calculator readout: what was typed, and the answer under it.
+// While typing, the expression is the main line and the live preview sits
+// beneath it. After =, the answer takes over and the formula moves above in
+// muted lettering.
 @Composable
 private fun Display(
     expression: String,
@@ -1041,6 +1156,7 @@ private fun Display(
     wide: Boolean = false
 ) {
     val p = LocalCalci.current
+    val autoSize = if (wide) ReadoutAutoSizeTablet else ReadoutAutoSize
     Column(
         modifier.clearAndSetSemantics {
             contentDescription = when {
@@ -1052,26 +1168,51 @@ private fun Display(
         horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.Bottom
     ) {
-        Text(
-            expression,
-            style = ExpressionText,
-            color = p.muted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.End,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(Gap))
-        Text(
-            result,
-            style = ReadoutText,
-            color = if (result == "Error") p.operatorText else p.text,
-            maxLines = 1,
-            softWrap = false,
-            autoSize = if (wide) ReadoutAutoSizeWide else ReadoutAutoSize,
-            textAlign = TextAlign.End,
-            modifier = Modifier.fillMaxWidth()
-        )
+        if (evaluated) {
+            Text(
+                expression,
+                style = ExpressionText,
+                color = p.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(Gap))
+            Text(
+                result,
+                style = ReadoutText,
+                color = if (result == "Error") p.operatorText else p.text,
+                maxLines = 1,
+                softWrap = false,
+                autoSize = autoSize,
+                textAlign = TextAlign.End,
+                modifier = Modifier.fillMaxWidth()
+            )
+        } else {
+            Text(
+                expression.ifBlank { "0" },
+                style = ReadoutText,
+                color = p.text,
+                maxLines = 1,
+                softWrap = false,
+                autoSize = autoSize,
+                textAlign = TextAlign.End,
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (expression.isNotBlank()) {
+                Spacer(Modifier.height(Gap))
+                Text(
+                    "= $result",
+                    style = ExpressionText,
+                    color = p.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
     }
 }
 
@@ -1102,11 +1243,12 @@ private fun SciPad(
     rows: List<List<String>>,
     keyHeight: Dp,
     modifier: Modifier = Modifier,
+    gap: Dp = SciGap,
     onKey: (String) -> Unit
 ) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(SciGap)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
         rows.forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SciGap)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                 row.forEach { label ->
                     CalcKey(
                         label = label,
@@ -1204,109 +1346,6 @@ private fun CalcKey(
             style = textStyle,
             color = textColor,
             maxLines = 1,
-            modifier = Modifier.clearAndSetSemantics {}
-        )
-    }
-}
-
-@Composable
-private fun RecentPanel(
-    history: HistoryStore,
-    modifier: Modifier = Modifier,
-    onInsert: (String) -> Unit,
-    onOpenUnits: () -> Unit,
-    onOpenHistory: () -> Unit
-) {
-    val p = LocalCalci.current
-    Column(modifier) {
-        Row(
-            Modifier.fillMaxWidth().height(HeaderHeight),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Recent", style = LabelText, color = p.muted)
-            Spacer(Modifier.weight(1f))
-            ActionLabel("All", onClick = onOpenHistory)
-        }
-        Spacer(Modifier.height(Gap))
-        if (history.items.isEmpty()) {
-            Text(
-                "Results land here as you calculate.",
-                style = HintText,
-                color = p.muted
-            )
-            Spacer(Modifier.weight(1f))
-        } else {
-            LazyColumn(
-                Modifier.weight(1f).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(Gap)
-            ) {
-                items(
-                    items = history.items.take(5),
-                    key = { it.id },
-                    contentType = { "recent" }
-                ) { entry ->
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(ControlRadius))
-                            .clickable(
-                                enabled = entry.result.toFiniteDoubleOrNull() != null,
-                                role = Role.Button
-                            ) { onInsert(entry.result) }
-                            .padding(horizontal = 12.dp, vertical = 10.dp)
-                    ) {
-                        Text(
-                            entry.expression,
-                            style = HintText,
-                            color = p.muted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            entry.result,
-                            style = KeyText,
-                            color = p.text,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(Gap))
-        UnitConverterTile(onClick = onOpenUnits)
-    }
-}
-
-@Composable
-private fun UnitConverterTile(onClick: () -> Unit) {
-    val p = LocalCalci.current
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(SurfaceRadius))
-            .background(p.key)
-            .focusRing(SurfaceRadius)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            "⇄",
-            style = TitleText,
-            color = p.accentText,
-            modifier = Modifier.clearAndSetSemantics {}
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text("Unit converter", style = BodyText, color = p.text)
-            Text("13 categories", style = LabelText, color = p.muted)
-        }
-        Text(
-            "›",
-            style = TitleText,
-            color = p.muted,
             modifier = Modifier.clearAndSetSemantics {}
         )
     }
@@ -1768,9 +1807,14 @@ fun CalciScreenPreview(screen: String, dark: Boolean = true) {
     val history = remember(screen) {
         HistoryStore(null).apply {
             if (screen == "history" || screen == "calculator" || screen == "calculator-fx") {
-                add("12 × 4", "48")
-                add("sin(30)", "0.5")
-                add("2 + 2", "4")
+                val zone = ZoneId.systemDefault()
+                val earlier = LocalDate.of(2026, 9, 24)
+                    .atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+                val later = LocalDate.of(2026, 10, 2)
+                    .atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+                add("2 + 2", "4", createdAt = earlier)
+                add("sin(30)", "0.5", createdAt = later)
+                add("12 × 4", "48", createdAt = later)
             }
         }
     }

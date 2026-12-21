@@ -4,7 +4,7 @@ A scientific calculator and unit converter for Android.
 
 ## Modules
 
-- `calci-compose/`: **the app (Kotlin + Jetpack Compose + Navigation 3)**, package `com.drnitz.calci`. Calculator first: the app opens on a full-screen keypad with no top app bar, and the display is the header. Adaptive by design: navigation lives in a top-left drawer instead of a bottom bar or rail, so small screens keep the whole height for the keypad, and the calculator and converter measure their own content area. A calculator content area at least 720dp wide and 480dp tall splits into a display-and-functions column on the left and the keypad on the right; at 1080dp a Recent panel joins with the last five results and a converter shortcut. Shorter or narrower areas keep one column, shrink the keys to fit and scroll only when 44dp keys and a 96dp readout no longer fit. The converter puts From and To side by side at 720dp of content width and caps compact forms at 560dp. Screen state survives configuration changes.
+- `calci-compose/`: **the app (Kotlin + Jetpack Compose + Navigation 3)**, package `com.drnitz.calci`. Calculator first: the app opens on a full-screen keypad with no top app bar, and the display is the header. Adaptive by design: navigation lives in a top-left drawer instead of a bottom bar or rail, so small screens keep the whole height for the keypad, and the calculator and converter measure their own content area. A calculator content area at least 720dp wide and 480dp tall becomes the tablet layout: a persistent dated history pane on the left, and on the right the large readout above a scientific pad and the standard keypad side by side. Shorter or narrower areas keep one column, shrink the keys to fit and scroll only when 44dp keys and a 96dp readout no longer fit. The converter puts From and To side by side at 720dp of content width and caps compact forms at 560dp. Screen state survives configuration changes.
 
 Source layout (`calci-compose/app/src/main/java/com/drnitz/calci/`):
 
@@ -19,14 +19,14 @@ Source layout (`calci-compose/app/src/main/java/com/drnitz/calci/`):
 ## Features
 
 ### Scientific calculator
-- Opens the app, full screen: a large one-line readout with the expression above it
+- Opens the app, full screen. While typing, the expression is the large line with a live preview beneath it; pressing `=` makes the answer the large line and moves the formula above it in muted text
 - Four-column keypad with operator keys on a warm accent tint and a solid equals key
 - Scientific strip behind `fx`: `sin`, `cos`, `tan`, `ln`, `log`, `√`, `x²`, `xʸ`, `n!`, `1/x`, `π`, `e`
 - Smart parenthesis key, percentage, `AC`, `Del`, DEG/RAD toggle, live preview, copy result
 - Top-left menu opens the drawer: Calculator, Unit converter and the Dark theme switch
-- History button on the calculator opens a sheet of the last 100 calculations, each with **Copy formula** and **Copy answer**
+- History button on the calculator opens a sheet of the last 100 calculations, each with **Copy formula** and **Copy answer**. On tablet the history is always visible in a dated left pane, grouped by day, right-aligned, and each entry can be tapped to reuse its answer
 - Physical keyboard input on desktop and tablets
-- Recent results panel beside the keypad on wide screens, tappable to reuse a value
+- Tablet layout: history pane on the left; display, scientific pad and standard keypad on the right
 
 ### Unit converter (13 categories, 114 units)
 Length, Weight/Mass, Temperature, Area, Volume, Speed, Time, Data/Storage, Energy, Pressure, Angle, Frequency and Fuel Economy. Category chips, live conversion and swap units. At 720dp of content width the two sides sit next to each other with Swap between them; compact forms cap at 560dp.
@@ -40,10 +40,12 @@ old small tools (percentage, ratio, average, prime checker and number
 generator) have been removed.
 
 ### History
-History sits directly on the calculator. The `◷` header button opens a bottom
-sheet with the newest result first. Each card copies either the full formula
-(exact typed expression) or only the answer. The wide-screen Recent panel still
-shows the last five results and can reuse an answer.
+History sits directly on the calculator. On tablet a persistent left pane
+groups entries under their date (for example `October 2`), newest first, with
+each formula and result right-aligned; tapping a row reuses its answer, and
+`Clear` empties the list. On compact layouts, or from the `◷` header button,
+history opens as a bottom sheet where each card copies either the full formula
+(exact typed expression) or only the answer.
 
 ### Design
 A warm graphite desk: soft filled key pads, a 72sp tabular readout, and one

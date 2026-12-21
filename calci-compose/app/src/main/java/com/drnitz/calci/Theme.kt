@@ -122,9 +122,9 @@ internal val ReadoutAutoSize = TextAutoSize.StepBased(
     maxFontSize = 72.sp,
     stepSize = 4.sp
 )
-internal val ReadoutAutoSizeWide = TextAutoSize.StepBased(
+internal val ReadoutAutoSizeTablet = TextAutoSize.StepBased(
     minFontSize = 24.sp,
-    maxFontSize = 96.sp,
+    maxFontSize = 80.sp,
     stepSize = 4.sp
 )
 
@@ -152,7 +152,6 @@ internal val SciKeyHeight = 40.dp
 internal val MinDisplayHeight = 96.dp
 internal val WideCalcMinWidth = 720.dp
 internal val WideCalcMinHeight = 480.dp
-internal val HistoryPaneMinWidth = 1080.dp
 internal val TwoPaneMinWidth = 720.dp
 internal val MaxInstrumentFontScale = 1.3f
 

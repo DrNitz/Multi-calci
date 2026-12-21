@@ -13,10 +13,11 @@ rejecting the outlined "quiet instrument" keypad as a grid of identical boxes.
 
 ## Product
 
-The calculator is the app. Unit conversion lives in a top drawer and history
-opens as a sheet over the calculator. The bottom bar and Tools tab are gone so
-the keypad gets the full height. Used in short bursts, often with one hand,
-sometimes on a desktop with a hardware keyboard.
+The calculator is the app. Unit conversion lives in a top drawer. History
+opens as a sheet over the calculator on compact screens and stays pinned in a
+left pane on tablets. The bottom bar and Tools tab are gone so the keypad gets
+the full height. Used in short bursts, often with one hand, sometimes on a
+desktop with a hardware keyboard.
 
 ## Character
 
@@ -78,8 +79,8 @@ tabular digits rather than a downloaded face.
 
 | Role | Size | Weight | Reason |
 |---|---|---|---|
-| readout | 72sp, auto 22–72 (96 wide) | medium, `tnum` | the one focal point; steps down to fit one line |
-| expression | 18sp | regular, `tnum` | what was typed, muted above the result |
+| readout | 72sp, auto 22–72 (80 tablet) | medium, `tnum` | the one focal point; steps down to fit one line |
+| expression | 18sp | regular, `tnum` | live preview while typing; muted formula above the answer after `=` |
 | key | 24sp | medium, `tnum` | digits and decimal point |
 | operator | 26sp | medium, `tnum` | operators and equals |
 | function | 17sp | medium, `tnum` | AC, Del, %, parenthesis |
@@ -87,16 +88,15 @@ tabular digits rather than a downloaded face.
 | title | 22sp | semibold | screen titles and unit symbols |
 | body | 16sp | regular | field values, history |
 | label | 13sp | medium, `tnum` | field labels, chips, nav labels |
-| hint | 14sp | regular | recent results and supporting lines |
+| hint | 14sp | regular | history entries and supporting lines |
 
 ## Shape and spacing
 
 - Keys 20dp radius, fields and list cards 16dp, chips 12dp.
 - No outlines on keys or fields. A filled pad on the body is the control.
 - Header chips, category chips, fields and keys are at least 44dp tall; the
-  wide header row is 44dp and its chips fill it. The recent panel's list
-  scrolls inside its weight so the converter tile stays pinned on short
-  windows.
+  wide header row is 44dp and its chips fill it. The tablet history pane
+  scrolls inside its weight so the header stays pinned on short windows.
 - Spacing: 4, 8, 12, 16, 24. Keys sit 10dp apart so the grid reads as one pad.
 - Keys are at least 44dp and at most 96dp tall. On a phone they are square
   (the width divided by four); on a wide screen they are clamped near square.
@@ -119,17 +119,25 @@ tabular digits rather than a downloaded face.
   one smart key that closes an open group before it opens a new one.
 - The scientific strip is three rows of four quiet keys behind `fx`:
   `sin cos tan π`, `ln log √ xʸ`, `x² n! 1/x e`. It is not a second keypad.
+- While typing, the expression is the main readout line with the live preview
+  muted beneath it. Pressing `=` promotes the answer to the main readout and
+  moves the formula above it in 18sp muted text. Both stay on one line.
 - Key height is derived from the width, then reduced to fit the available
   height. The column scrolls only when even 44dp keys and a 96dp readout do not
   fit, so a short landscape phone still reaches every key.
-- Wide calculator (720dp wide and 480dp tall): the display and scientific keys
-  take the left column, the keypad takes the right column, and the two are
-  centred as one block. The scientific keys are always visible, two rows of six
-  (`sin cos tan ln log π`, `√ x² xʸ n! 1/x e`), so nothing hides.
-- At 1080dp of content width a Recent panel joins the right edge: the last five
-  results, each tappable to reuse the value, plus a Unit converter shortcut.
-- Keypad width caps at 480dp in one column and between 300dp and 380dp in the
-  split, so keys stay a comfortable size from a 360dp phone to a 1280dp window.
+- Tablet calculator (720dp wide and 480dp tall): a persistent history pane
+  (240–340dp wide, `surface` fill) sits on the left and the calculator fills
+  the right. History is grouped by day (`MMMM d`, e.g. `October 2`), newest
+  first, with each formula and result right-aligned; tapping a row reuses its
+  answer and `Clear` empties the list. The right side puts the readout above
+  two keypad blocks: the scientific pad (three rows of four quiet keys:
+  `√ π xʸ n!`, `sin cos tan x²`, `1/x e ln log`) on the left and the standard
+  five-row keypad on the right. Both pads use the same key size and gaps.
+- The `◷` header button still opens the full history sheet on any width, so
+  Copy formula and Copy answer remain available on tablet too.
+- Keypad width caps at 480dp in one column; tablet keys are limited by the
+  shared width of the two pads and the available height, between 44dp and
+  96dp.
 - Converter: a horizontally scrolling row of 13 category chips, then value,
   from unit, swap, result card and to unit. From and To sit side by side at
   720dp with the swap button between them; compact forms cap at 560dp.
@@ -141,7 +149,7 @@ tabular digits rather than a downloaded face.
   Enter to evaluate, Backspace to delete and Escape to close history or clear.
   The screen keeps input focus on its root so typing works without clicking
   first.
-- There is no permanent list/detail pane or SceneStrategy. The Recent panel and
-  the history sheet are parts of the calculator, not navigation panes.
+- There is no navigation SceneStrategy: the tablet history pane and the
+  compact history sheet are parts of the calculator screen, not destinations.
 - Top app bars on the other scrolling screens slide away on scroll down and
   return on scroll up.

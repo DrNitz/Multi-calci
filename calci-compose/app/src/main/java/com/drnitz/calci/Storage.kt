@@ -26,7 +26,8 @@ internal fun saveDarkTheme(context: Context, dark: Boolean) {
 internal data class HistoryEntry(
     val id: Long,
     val expression: String,
-    val result: String
+    val result: String,
+    val createdAt: Long = 0L
 )
 
 internal class HistoryStore(private val context: Context?) {
@@ -42,10 +43,19 @@ internal class HistoryStore(private val context: Context?) {
             val legacy = ArrayList<Pair<String, String>>()
             prefs(context).getString(KEY_HISTORY, "").orEmpty()
                 .lines().filter { it.isNotBlank() }.forEach { line ->
-                    val parts = line.split(HISTORY_FIELD, limit = 3)
-                    val id = if (parts.size == 3) parts[0].toLongOrNull() else null
+                    // Newer lines carry createdAt as a fourth field; older
+                    // structured lines only have three and fall back to 0.
+                    val parts = line.split(HISTORY_FIELD, limit = 4)
+                    val id = if (parts.size >= 3) parts[0].toLongOrNull() else null
                     if (id != null) {
-                        entries.add(HistoryEntry(id, parts[1], parts[2]))
+                        entries.add(
+                            HistoryEntry(
+                                id = id,
+                                expression = parts[1],
+                                result = parts[2],
+                                createdAt = parts.getOrNull(3)?.toLongOrNull() ?: 0L
+                            )
+                        )
                         if (id > maxId) maxId = id
                     } else {
                         val at = line.indexOf(" = ")
@@ -63,8 +73,8 @@ internal class HistoryStore(private val context: Context?) {
         }
     }
 
-    fun add(expression: String, result: String) {
-        val entry = HistoryEntry(nextId++, expression, result)
+    fun add(expression: String, result: String, createdAt: Long = System.currentTimeMillis()) {
+        val entry = HistoryEntry(nextId++, expression, result, createdAt)
         items = (listOf(entry) + items).take(100)
         persist()
     }
@@ -80,7 +90,7 @@ internal class HistoryStore(private val context: Context?) {
             .putString(
                 KEY_HISTORY,
                 items.joinToString("\n") { entry ->
-                    "${entry.id}$HISTORY_FIELD${entry.expression}$HISTORY_FIELD${entry.result}"
+                    "${entry.id}$HISTORY_FIELD${entry.expression}$HISTORY_FIELD${entry.result}$HISTORY_FIELD${entry.createdAt}"
                 }
             )
             .apply()
