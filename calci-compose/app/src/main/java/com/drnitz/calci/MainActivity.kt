@@ -54,6 +54,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -607,7 +608,6 @@ private fun CalculatorScreen(
     var justEvaluated by rememberSaveable { mutableStateOf(demo) }
     var expanded by rememberSaveable { mutableStateOf(startExpanded) }
     var historyOpen by rememberSaveable { mutableStateOf(false) }
-    val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val focusRequester = remember { FocusRequester() }
 
@@ -735,13 +735,11 @@ private fun CalculatorScreen(
                                 preview = preview,
                                 evaluated = justEvaluated,
                                 degrees = degrees,
-                                canCopy = expression.isNotBlank() && preview != "Error",
                                 history = history,
                                 maxWidth = maxWidth,
                                 maxHeight = maxHeight,
                                 onKey = ::press,
                                 onToggleDegrees = { degrees = !degrees; refresh() },
-                                onCopy = { context.copyText(preview, "Copied result") },
                                 onInsert = { value ->
                                     if (value.toFiniteDoubleOrNull() != null) {
                                         expression = value
@@ -759,13 +757,11 @@ private fun CalculatorScreen(
                                 evaluated = justEvaluated,
                                 degrees = degrees,
                                 expanded = expanded,
-                                canCopy = expression.isNotBlank() && preview != "Error",
                                 maxWidth = maxWidth,
                                 maxHeight = maxHeight,
                                 onKey = ::press,
                                 onToggleDegrees = { degrees = !degrees; refresh() },
                                 onToggleSci = { expanded = !expanded },
-                                onCopy = { context.copyText(preview, "Copied result") },
                                 onOpenMenu = onOpenMenu,
                                 onOpenHistory = { historyOpen = true }
                             )
@@ -790,13 +786,11 @@ private fun CompactCalculator(
     evaluated: Boolean,
     degrees: Boolean,
     expanded: Boolean,
-    canCopy: Boolean,
     maxWidth: Dp,
     maxHeight: Dp,
     onKey: (String) -> Unit,
     onToggleDegrees: () -> Unit,
     onToggleSci: () -> Unit,
-    onCopy: () -> Unit,
     onOpenMenu: () -> Unit,
     onOpenHistory: () -> Unit
 ) {
@@ -823,12 +817,10 @@ private fun CompactCalculator(
         CalculatorHeader(
             degrees = degrees,
             expanded = expanded,
-            canCopy = canCopy,
             showSciToggle = true,
             modifier = Modifier.width(contentWidth),
             onToggleDegrees = onToggleDegrees,
             onToggleSci = onToggleSci,
-            onCopy = onCopy,
             onOpenMenu = onOpenMenu,
             onOpenHistory = onOpenHistory
         )
@@ -869,13 +861,11 @@ private fun TabletCalculator(
     preview: String,
     evaluated: Boolean,
     degrees: Boolean,
-    canCopy: Boolean,
     history: HistoryStore,
     maxWidth: Dp,
     maxHeight: Dp,
     onKey: (String) -> Unit,
     onToggleDegrees: () -> Unit,
-    onCopy: () -> Unit,
     onInsert: (String) -> Unit,
     onOpenMenu: () -> Unit,
     onOpenHistory: () -> Unit
@@ -905,12 +895,10 @@ private fun TabletCalculator(
             CalculatorHeader(
                 degrees = degrees,
                 expanded = true,
-                canCopy = canCopy,
                 showSciToggle = false,
                 modifier = Modifier.fillMaxWidth(),
                 onToggleDegrees = onToggleDegrees,
                 onToggleSci = {},
-                onCopy = onCopy,
                 onOpenMenu = onOpenMenu,
                 onOpenHistory = onOpenHistory
             )
@@ -1073,12 +1061,10 @@ private fun historyDateLabel(createdAt: Long): String =
 private fun CalculatorHeader(
     degrees: Boolean,
     expanded: Boolean,
-    canCopy: Boolean,
     showSciToggle: Boolean,
     modifier: Modifier = Modifier,
     onToggleDegrees: () -> Unit,
     onToggleSci: () -> Unit,
-    onCopy: () -> Unit,
     onOpenMenu: () -> Unit,
     onOpenHistory: () -> Unit
 ) {
@@ -1103,8 +1089,6 @@ private fun CalculatorHeader(
             contentDescription = "History",
             onClick = onOpenHistory
         )
-        Spacer(Modifier.width(4.dp))
-        HeaderChip("Copy", enabled = canCopy, onClick = onCopy)
     }
 }
 
@@ -1164,54 +1148,58 @@ private fun Display(
     val p = LocalCalci.current
     val minFontSize = if (wide) 24f else 22f
     val maxFontSize = if (wide) 80f else 72f
-    Column(
-        modifier.clearAndSetSemantics {
-            contentDescription = when {
-                expression.isBlank() -> "Result $result"
-                evaluated -> "$expression equals $result"
-                else -> "Expression $expression, preview $result"
-            }
-        },
-        horizontalAlignment = Alignment.End,
-        verticalArrangement = Arrangement.Bottom
-    ) {
-        if (evaluated) {
-            ScrollableLine(
-                text = expression,
-                style = ExpressionText,
-                color = p.muted,
-                scrollToEnd = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(Gap))
-            ReadoutLine(
-                text = result,
-                style = ReadoutText,
-                color = if (result == "Error") p.operatorText else p.text,
-                minFontSize = minFontSize,
-                maxFontSize = maxFontSize,
-                scrollToEnd = false,
-                modifier = Modifier.fillMaxWidth()
-            )
-        } else {
-            ReadoutLine(
-                text = expression.ifBlank { "0" },
-                style = ReadoutText,
-                color = p.text,
-                minFontSize = minFontSize,
-                maxFontSize = maxFontSize,
-                scrollToEnd = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            if (expression.isNotBlank()) {
-                Spacer(Modifier.height(Gap))
+    SelectionContainer(modifier) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .semantics {
+                    contentDescription = when {
+                        expression.isBlank() -> "Result $result"
+                        evaluated -> "$expression equals $result"
+                        else -> "Expression $expression, preview $result"
+                    }
+                },
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.Bottom
+        ) {
+            if (evaluated) {
                 ScrollableLine(
-                    text = "= $result",
+                    text = expression,
                     style = ExpressionText,
                     color = p.muted,
                     scrollToEnd = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                Spacer(Modifier.height(Gap))
+                ReadoutLine(
+                    text = result,
+                    style = ReadoutText,
+                    color = if (result == "Error") p.operatorText else p.text,
+                    minFontSize = minFontSize,
+                    maxFontSize = maxFontSize,
+                    scrollToEnd = false,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                ReadoutLine(
+                    text = expression.ifBlank { "0" },
+                    style = ReadoutText,
+                    color = p.text,
+                    minFontSize = minFontSize,
+                    maxFontSize = maxFontSize,
+                    scrollToEnd = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (expression.isNotBlank()) {
+                    Spacer(Modifier.height(Gap))
+                    ScrollableLine(
+                        text = "= $result",
+                        style = ExpressionText,
+                        color = p.muted,
+                        scrollToEnd = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         }
     }

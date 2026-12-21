@@ -110,9 +110,10 @@ tabular digits rather than a downloaded face.
   Unit converter and the Dark theme switch. Future tools are added directly to
   the drawer list; an empty Tools section is not shown.
 - The calculator has no top app bar. The display is the header, with a slim
-  44dp chip row for the menu, DEG/RAD, the scientific toggle, History and Copy.
+  44dp chip row for the menu, DEG/RAD, the scientific toggle, and History.
   History opens a bottom sheet on the calculator with each entry offering
   Copy formula (the typed expression) and Copy answer (the result only).
+  On the calculator itself, the display is selectable so long-press can copy the formula or answer.
 - Compact calculator (under 720dp wide or 480dp tall): one column of display,
   optional scientific strip, then the keypad. The keypad is four columns:
   `AC ( ) % ÷`, `7 8 9 ×`, `4 5 6 −`, `1 2 3 +`, `0 . Del =`. Parentheses are

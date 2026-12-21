@@ -22,7 +22,7 @@ Source layout (`calci-compose/app/src/main/java/com/drnitz/calci/`):
 - Opens the app, full screen. While typing, the expression is the large line with a live preview beneath it; pressing `=` makes the answer the large line and moves the formula above it in muted text
 - Four-column keypad with operator keys on a warm accent tint and a solid equals key
 - Scientific strip behind `fx`: `sin`, `cos`, `tan`, `ln`, `log`, `√`, `x²`, `xʸ`, `n!`, `1/x`, `π`, `e`
-- Smart parenthesis key, percentage, `AC`, `Del`, DEG/RAD toggle, live preview, copy result
+- Smart parenthesis key, percentage, `AC`, `Del`, DEG/RAD toggle, live preview, selectable copyable result
 - Top-left menu opens the drawer: Calculator, Unit converter and the Dark theme switch
 - History button on the calculator opens a sheet of the last 100 calculations, each with **Copy formula** and **Copy answer**. On tablet the history is always visible in a dated left pane, grouped by day, right-aligned, and each entry can be tapped to reuse its answer
 - Physical keyboard input on desktop and tablets
